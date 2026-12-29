@@ -34,6 +34,7 @@ jobs:
           python3 tests/test_rpc.py
           node tests/test_toml.js
           node tests/test_structured.js
+          node tests/test_monitor.js
           python3 tests/test_updates.py
           for f in $(find luci-app-dnscrypt-manager/htdocs -name '*.js'); do node --check "$f"; done
           bash -n build.sh tools/build-po2lmo.sh tools/prepare-release.sh tests/test_package.sh
@@ -82,7 +83,7 @@ jobs:
           cat > notes.md <<'NOTES'
           DNSCrypt Manager for OpenWrt 25.12 (APK, noarch).
 
-          Filtering and forwarding/cloaking settings, transport privacy, application/query logging, and EDNS client subnet lists. All changes share the existing validated TOML draft and safe apply workflow.
+          Native DNSCrypt monitoring via an authenticated loopback profile, aggregate metrics, searchable resolver health and native DNS resolution diagnostics. Configuration changes use the existing validated TOML draft and safe apply workflow.
 
           Test live apply with local terminal access. Installing the interface does not restart DNSCrypt or change its TOML. See the README for direct wget installation with SHA256 verification and known limitations.
           NOTES

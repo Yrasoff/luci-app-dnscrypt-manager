@@ -50,13 +50,13 @@ prepare_job() {
 }
 case "$1" in
 list)
-    printf '%s\n' '{"status":{},"configuration":{},"logs":{},"catalog":{},"check":{},"control":{"action":"String"},"edit":{"mode":"String","expected":"String","content":"String"},"job":{},"backups":{},"restore":{"mode":"String","expected":"String","name":"String"},"delete_backup":{"name":"String"},"recover":{}}'
+    printf '%s\n' '{"status":{},"configuration":{},"logs":{},"catalog":{},"metrics":{"auth":"String"},"diagnose":{"domain":"String"},"check":{},"control":{"action":"String"},"edit":{"mode":"String","expected":"String","content":"String"},"job":{},"backups":{},"restore":{"mode":"String","expected":"String","name":"String"},"delete_backup":{"name":"String"},"recover":{}}'
     ;;
 call)
     case "$2" in
     status)
         json_init
-        json_add_string app_version "0.4.0"
+        json_add_string app_version "0.5.0-beta.1"
         bool installed test -x "$PROG"
         bool service_present test -x "$SERVICE"
         bool running "$SERVICE" status
@@ -81,6 +81,71 @@ call)
             lines="$(logread 2>/dev/null | grep -i 'dnscrypt-proxy\|dnscrypt-manager' | tail -n 150 | tail -c "$MAX_LOG")"
             json_add_string log "$lines"
         fi
+        json_dump
+        ;;
+    metrics)
+        request || { error invalid_request; exit 0; }
+        json_get_var auth auth
+        # The only target is our fixed loopback endpoint. No shell argument
+        # contains the credential, no DNS lookup or redirect is permitted.
+        [ "${#auth}" -eq 68 ] && printf '%s\n' "$auth" | grep -Eq '^ZG5zY3J5cHQtbWFuYWdl[A-Za-z0-9+/]{46}==$' ||
+            { error invalid_request; exit 0; }
+        command -v nc >/dev/null 2>&1 && command -v timeout >/dev/null 2>&1 &&
+            command -v jsonfilter >/dev/null 2>&1 || { error monitoring_tools; exit 0; }
+        [ -x "$PROG" ] && safe_config && "$SERVICE" status >/dev/null 2>&1 || { error dependency_missing; exit 0; }
+        take_lock || { error busy; exit 0; }
+        [ ! -e "$PENDING" ] || { error recovery_pending; exit 0; }
+        tmp=$(mktemp -d /tmp/dcm-metrics.XXXXXX) || { error storage; exit 0; }
+        trap 'rm -rf "$tmp"' EXIT
+        # HTTP/1.0 makes the Go HTTP server return a close-delimited body.
+        # The default OpenWrt BusyBox nc has no -w option; timeout bounds it.
+        ( ulimit -f 2048 || exit 1
+          printf 'GET /api/metrics HTTP/1.0\r\nHost: 127.0.0.1:9085\r\nAuthorization: Basic %s\r\nConnection: close\r\n\r\n' "$auth" |
+            timeout -s KILL 5 nc 127.0.0.1 9085
+        ) > "$tmp/http" 2>/dev/null || { error monitoring_unavailable; exit 0; }
+        [ "$(wc -c < "$tmp/http")" -le 1048576 ] || { error monitoring_response; exit 0; }
+        status=$(head -n 1 "$tmp/http" | awk '{print $2}')
+        [ "$status" != 401 ] || { error monitoring_auth; exit 0; }
+        [ "$status" = 200 ] || { error monitoring_unavailable; exit 0; }
+        awk 'NR==1 {if ($1 !~ /^HTTP\/1\.[01]$/) exit 1; next}
+            !body {sub(/\r$/, ""); if ($0 == "") body=1; next}
+            {print}
+            END {if (!body) exit 1}' "$tmp/http" > "$tmp/body" || { error monitoring_response; exit 0; }
+        # Only selected aggregate fields are forwarded. No domains, client IPs
+        # or recent query records from the native API pass through this RPC.
+        json_init
+        for key in total_queries queries_per_second uptime_seconds cache_hit_ratio cache_hits cache_misses avg_response_time blocked_queries; do
+            value=$(jsonfilter -i "$tmp/body" -e "@.$key" 2>/dev/null) || { error monitoring_response; exit 0; }
+            printf '%s\n' "$value" | grep -Eq '^[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?$' || { error monitoring_response; exit 0; }
+            json_add_string "$key" "$value"
+        done
+        for key in resolver_health query_types; do
+            value=$(jsonfilter -i "$tmp/body" -e "@.$key" 2>/dev/null) || { error monitoring_response; exit 0; }
+            [ "${#value}" -le 98304 ] && [ "${value#\[}" != "$value" ] || { error monitoring_response; exit 0; }
+            json_add_string "$key" "$value"
+        done
+        json_dump
+        ;;
+    diagnose)
+        request || { error invalid_request; exit 0; }
+        json_get_var domain domain
+        [ "${#domain}" -le 253 ] &&
+            printf '%s\n' "$domain" | grep -Eq '^([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)*[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.?$' &&
+            [ "$(printf '%s' "$domain" | wc -l)" -eq 0 ] || { error invalid_domain; exit 0; }
+        [ -x "$PROG" ] && safe_config && "$SERVICE" status >/dev/null 2>&1 || { error dependency_missing; exit 0; }
+        command -v timeout >/dev/null 2>&1 || { error timeout_missing; exit 0; }
+        take_lock || { error busy; exit 0; }
+        [ ! -e "$PENDING" ] || { error recovery_pending; exit 0; }
+        result=$(timeout -s KILL 14 "$PROG" -config "$CONFIG" -resolve "$domain" 2>&1)
+        rc=$?
+        json_init
+        json_add_int code "$rc"
+        if [ "$rc" -eq 0 ] && printf '%s\n' "$result" | grep -Eq '^IPv4 addresses:[[:space:]]+[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+|^IPv6 addresses:[[:space:]]+[0-9a-fA-F:]+:'; then
+            json_add_boolean resolved 1
+        else
+            json_add_boolean resolved 0
+        fi
+        json_add_string output "$(printf '%s' "$result" | tail -c "$MAX_LOG")"
         json_dump
         ;;
     catalog)

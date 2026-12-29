@@ -3,6 +3,7 @@
 'require dom';
 'require dnscrypt-manager.core as core';
 'require dnscrypt-manager.structured as structured';
+'require dnscrypt-manager.monitor as monitor';
 
 function render(tab, ctx) {
     var draft=ctx.draft(), state=ctx.state;
@@ -297,6 +298,26 @@ function render(tab, ctx) {
             ])
         ];
     }
+    function monitoring(){
+        var s=monitor.settings(draft);
+        var c=[text(_('The native DNSCrypt monitoring API provides aggregate statistics and resolver health. LuCI uses an authenticated local listener. No LAN or WAN port is opened.')),
+            E('div',{class:'dcm-grid'},[core.tile(_('Monitoring status in draft'),s.enabled?_('Enabled'):_('Disabled'),s.enabled?'dcm-good':''),
+                core.tile(_('Local listener'),s.listen||monitor.address),
+                core.tile(_('LuCI monitoring profile'),s.compatible?_('Compatible'):_('Not configured'))])];
+        if(s.enabled&&!s.compatible){
+            c.push(E('p',{class:'dcm-warn'},[_('An existing monitoring configuration uses different settings. It is preserved. Use the TOML editor to manage it.')]));
+            return c;
+        }
+        c.push(text(_('The local profile uses aggregate-only privacy level 2, disables individual query logging and generates an authentication password. Save and safely apply the draft to activate it.')));
+        if(!s.enabled)c.push(action(_('Prepare local monitoring'),function(){
+            core.confirmAction(_('Prepare local monitoring'),_('Set the local monitoring profile in the draft? Existing disabled monitoring settings will be replaced.'),function(){
+                edit(function(t){return monitor.prepare(t,s.compatible?s.password:monitor.generate());});
+            });
+        }));
+        else c.push(action(_('Disable local monitoring'),function(){edit(monitor.disable);}));
+        return c;
+    }
+    if(tab==='monitoring')return safe(monitoring);
     if(tab==='filtering')return safe(filtering);
     if(tab==='privacy')return safe(privacy);
     if(tab==='servers')return safe(servers);

@@ -832,3 +832,183 @@ msgstr "Необязательная запись запросов к несущ
 
 msgid "Nonexistent domain log file"
 msgstr "Файл журнала несуществующих доменов"
+
+msgid "Monitoring"
+msgstr "Мониторинг"
+
+msgid "Monitoring setup"
+msgstr "Настройка мониторинга"
+
+msgid "The native DNSCrypt monitoring API provides aggregate statistics and resolver health. LuCI uses an authenticated local listener. No LAN or WAN port is opened."
+msgstr "Штатный API мониторинга DNSCrypt предоставляет общую статистику и состояние DNS-серверов. LuCI использует локальный адрес с авторизацией. Порт для LAN и WAN не открывается."
+
+msgid "Monitoring status in draft"
+msgstr "Мониторинг в черновике"
+
+msgid "Local listener"
+msgstr "Локальный адрес"
+
+msgid "LuCI monitoring profile"
+msgstr "Профиль мониторинга LuCI"
+
+msgid "Compatible"
+msgstr "Совместим"
+
+msgid "An existing monitoring configuration uses different settings. It is preserved. Use the TOML editor to manage it."
+msgstr "Существующий мониторинг использует другие параметры. Они сохранены. Для их изменения используйте редактор TOML."
+
+msgid "The local profile uses aggregate-only privacy level 2, disables individual query logging and generates an authentication password. Save and safely apply the draft to activate it."
+msgstr "Локальный профиль использует уровень приватности 2 (только общая статистика), отключает запись отдельных запросов и создаёт пароль авторизации. Для активации сохраните и безопасно примените черновик."
+
+msgid "Prepare local monitoring"
+msgstr "Подготовить локальный мониторинг"
+
+msgid "Set the local monitoring profile in the draft? Existing disabled monitoring settings will be replaced."
+msgstr "Задать локальный профиль мониторинга в черновике? Существующие параметры отключённого мониторинга будут заменены."
+
+msgid "Disable local monitoring"
+msgstr "Отключить локальный мониторинг"
+
+msgid "The local monitoring transport requires nc, timeout and jsonfilter."
+msgstr "Для локального мониторинга необходимы nc, timeout и jsonfilter."
+
+msgid "Local monitoring endpoint unavailable. Check that the draft was applied and the service is running."
+msgstr "Локальный API мониторинга недоступен. Проверьте применение черновика и состояние службы."
+
+msgid "Local monitoring authentication failed. Reload the active configuration or restart after saving."
+msgstr "Ошибка авторизации локального мониторинга. Перечитайте активную конфигурацию или перезапустите службу после сохранения."
+
+msgid "Local monitoring returned an invalid or oversized response."
+msgstr "Локальный мониторинг вернул некорректный или слишком большой ответ."
+
+msgid "Enter a valid DNS hostname."
+msgstr "Введите корректное DNS-имя."
+
+msgid "Healthy"
+msgstr "Исправен"
+
+msgid "Degraded"
+msgstr "Нестабилен"
+
+msgid "Failing"
+msgstr "Ошибки"
+
+msgid "Stale"
+msgstr "Нет свежих данных"
+
+msgid "Warming up"
+msgstr "Инициализация"
+
+msgid "Idle"
+msgstr "Нет запросов"
+
+msgid "Resolver status"
+msgstr "Состояние DNS-сервера"
+
+msgid "Sort resolvers"
+msgstr "Сортировка серверов"
+
+msgid "By status"
+msgstr "По состоянию"
+
+msgid "By name"
+msgstr "По имени"
+
+msgid "By response time"
+msgstr "По времени ответа"
+
+msgid "DNS hostname"
+msgstr "DNS-имя"
+
+msgid "Protocol"
+msgstr "Протокол"
+
+msgid "Status"
+msgstr "Состояние"
+
+msgid "Success rate"
+msgstr "Успешность"
+
+msgid "Queries"
+msgstr "Запросы"
+
+msgid "Failed queries"
+msgstr "Ошибки запросов"
+
+msgid "Average response (ms)"
+msgstr "Среднее время ответа (мс)"
+
+msgid "No monitoring data yet."
+msgstr "Пока нет данных мониторинга."
+
+msgid "Monitoring is disabled. Open Configuration → Monitoring setup, prepare the local profile and safely apply it."
+msgstr "Мониторинг отключён. Откройте «Конфигурация → Настройка мониторинга», подготовьте локальный профиль и безопасно примените его."
+
+msgid "Monitoring uses a different profile. Existing settings have been preserved."
+msgstr "Мониторинг использует другой профиль. Существующие параметры сохранены."
+
+msgid "Total DNS queries"
+msgstr "Всего DNS-запросов"
+
+msgid "Queries per second"
+msgstr "Запросов в секунду"
+
+msgid "Cache hit rate"
+msgstr "Доля попаданий в кэш"
+
+msgid "Blocked queries"
+msgstr "Заблокировано запросов"
+
+msgid "Cache hits"
+msgstr "Попадания в кэш"
+
+msgid "Cache misses"
+msgstr "Промахи кэша"
+
+msgid "Monitoring uptime"
+msgstr "Время работы мониторинга"
+
+msgid "DNS query types"
+msgstr "Типы DNS-запросов"
+
+msgid "Updated"
+msgstr "Обновлено"
+
+msgid "Reading local monitoring…"
+msgstr "Чтение локального мониторинга…"
+
+msgid "Test DNS resolution"
+msgstr "Проверить DNS-разрешение"
+
+msgid "Running DNS test…"
+msgstr "Выполняется DNS-проверка…"
+
+msgid "DNS address received"
+msgstr "Получен DNS-адрес"
+
+msgid "No DNS address confirmed"
+msgstr "Получение DNS-адреса не подтверждено"
+
+msgid "Auto refresh (15 s)"
+msgstr "Автообновление (15 с)"
+
+msgid "Resolver health"
+msgstr "Состояние DNS-серверов"
+
+msgid "Native observations since service startup. Idle or stale does not necessarily mean unavailable. No individual domains or client addresses are displayed."
+msgstr "Данные DNSCrypt с момента запуска службы. Отсутствие запросов или свежих данных не обязательно означает недоступность сервера. Отдельные домены и адреса клиентов не отображаются."
+
+msgid "DNS diagnostics"
+msgstr "Диагностика DNS"
+
+msgid "Test a DNS name through the active DNSCrypt listener. This sends a real DNS query and does not change settings."
+msgstr "Проверка DNS-имени через активный DNSCrypt. Отправляется реальный DNS-запрос, настройки не изменяются."
+
+msgid "d"
+msgstr "дн."
+
+msgid "h"
+msgstr "ч"
+
+msgid "min"
+msgstr "мин"

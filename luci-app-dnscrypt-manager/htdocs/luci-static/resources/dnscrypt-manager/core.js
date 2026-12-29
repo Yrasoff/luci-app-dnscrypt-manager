@@ -6,6 +6,8 @@
 var status = rpc.declare({ object: 'dnscrypt-manager', reject: true, method: 'status' });
 var configuration = rpc.declare({ object: 'dnscrypt-manager', reject: true, method: 'configuration' });
 var catalog = rpc.declare({ object: 'dnscrypt-manager', reject: true, method: 'catalog' });
+var metrics = rpc.declare({object:'dnscrypt-manager',reject:true,method:'metrics',params:['auth']});
+var diagnose = rpc.declare({object:'dnscrypt-manager',reject:true,method:'diagnose',params:['domain']});
 var logs = rpc.declare({ object: 'dnscrypt-manager', reject: true, method: 'logs' });
 var check = rpc.declare({ object: 'dnscrypt-manager', reject: true, method: 'check' });
 var control = rpc.declare({ object: 'dnscrypt-manager', reject: true, method: 'control', params: ['action'] });
@@ -20,6 +22,11 @@ var recover = rpc.declare({ object:'dnscrypt-manager', reject:true, method:'reco
 function errorText(code) {
     return ({
         dependency_missing: _('DNSCrypt Proxy or its configuration is missing.'),
+        monitoring_tools: _('The local monitoring transport requires nc, timeout and jsonfilter.'),
+        monitoring_unavailable: _('Local monitoring endpoint unavailable. Check that the draft was applied and the service is running.'),
+        monitoring_auth: _('Local monitoring authentication failed. Reload the active configuration or restart after saving.'),
+        monitoring_response: _('Local monitoring returned an invalid or oversized response.'),
+        invalid_domain: _('Enter a valid DNS hostname.'),
         timeout_missing: _('The timeout command is unavailable. No action was performed.'),
         invalid_request: _('Invalid request.'),
         invalid_action: _('Invalid service action.'),
@@ -92,7 +99,7 @@ function textArea(label, readonly) {
         style:'min-height:clamp(360px,60vh,850px)!important;max-height:none!important;resize:vertical!important;width:100%!important;box-sizing:border-box;'});
     a.readOnly=!!readonly;return a;
 }
-return baseclass.extend({status:status, configuration:configuration, catalog:catalog, logs:logs, check:check, control:control,
+return baseclass.extend({status:status, configuration:configuration, catalog:catalog, metrics:metrics, diagnose:diagnose, logs:logs, check:check, control:control,
     edit:edit,job:job,backups:backups,restore:restore,deleteBackup:deleteBackup,recover:recover,textArea:textArea,
     checkResponse:checkResponse, notifyError:notifyError, writeable:writeable, style:style, heading:heading,
     tile:tile, button:button, showResult:showResult, confirmAction:confirmAction});

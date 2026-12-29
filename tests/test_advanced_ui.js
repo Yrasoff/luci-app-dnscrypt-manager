@@ -10,7 +10,7 @@ const source=file=>fs.readFileSync(path.join(resources,file),'utf8');
         const page=await browser.newPage({viewport:{width:1440,height:1000}});
         page.on('pageerror',e=>{throw e;});
         await page.setContent('<!doctype html><meta charset="UTF-8"><style>body{font:14px Arial,sans-serif;margin:24px;color:#ddd;background:#101112}input,select,button{font:inherit;background:#202124;color:inherit;border:1px solid #444;border-radius:4px;padding:8px}button:disabled{opacity:.5}label,span,strong{line-height:20px}h3{font-size:15px}</style>');
-        await page.evaluate(({sourceCore,sourceToml,sourceStructured,sourceAdvanced,sourceView})=>{
+        await page.evaluate(({sourceCore,sourceToml,sourceStructured,sourceMonitor,sourceAdvanced,sourceView})=>{
             const _=x=>x, E=(tag,attrs={},children=[])=>{
                 const el=document.createElement(tag);
                 for(const [k,v] of Object.entries(attrs)){if(typeof v==='function')el.addEventListener(k,v);else el.setAttribute(k,v);}
@@ -22,13 +22,14 @@ const source=file=>fs.readFileSync(path.join(resources,file),'utf8');
             const core=new Function('baseclass','rpc','ui','L','E','_',sourceCore)(baseclass,rpc,ui,{hasViewPermission:()=>true},E,_);
             const toml=new Function('baseclass',sourceToml)(baseclass);
             const structured=new Function('baseclass',sourceStructured)(baseclass);
-            const advanced=new Function('baseclass','dom','core','structured','E','_',sourceAdvanced)(baseclass,dom,core,structured,E,_);
+            const monitor=new Function('baseclass','structured',sourceMonitor)(baseclass,structured);
+            const advanced=new Function('baseclass','dom','core','structured','monitor','E','_',sourceAdvanced)(baseclass,dom,core,structured,monitor,E,_);
             const app=new Function('view','dom','poll','core','toml','advanced','E','_',sourceView)(view,dom,poll,core,toml,advanced,E,_);
             const names=Array.from({length:245},(_,i)=>'resolver-'+i);
             const routes=Array.from({length:180},(_,i)=>"{server_name='resolver-"+i+"',via=['relay-"+i+"']}");
             const config='server_names = '+JSON.stringify(names)+'\n[anonymized_dns]\nroutes = ['+routes.join(',\n')+']\n[sources.test]\nurls=["https://example.test/one"]\ncache_file="test.md"\nminisign_key="TESTKEY"\n[static.test]\nstamp="sdns://ABC"\n[query_log]\nfile="/tmp/old.log" # keep log comment\nformat="tsv"\n[blocked_ips]\nblocked_ips_file=42\n';
             document.body.append(app.render([{current_state:'ok',current:config,incoming_state:'missing'}, {stage:'applied'}, {items:[]}]));
-        },Object.fromEntries([['sourceCore','dnscrypt-manager/core.js'],['sourceToml','dnscrypt-manager/toml.js'],['sourceStructured','dnscrypt-manager/structured.js'],['sourceAdvanced','dnscrypt-manager/advanced.js'],['sourceView','view/dnscrypt-manager/configuration.js']].map(([k,v])=>[k,source(v)])));
+        },Object.fromEntries([['sourceCore','dnscrypt-manager/core.js'],['sourceToml','dnscrypt-manager/toml.js'],['sourceStructured','dnscrypt-manager/structured.js'],['sourceMonitor','dnscrypt-manager/monitor.js'],['sourceAdvanced','dnscrypt-manager/advanced.js'],['sourceView','view/dnscrypt-manager/configuration.js']].map(([k,v])=>[k,source(v)])));
         assert.equal(await page.locator('.dcm-status').count(),0);
         await page.clock.install();
         await page.evaluate(async()=>{window.testStage='probing';await window.refreshJob();window.testStage='applied';await window.refreshJob();});
@@ -82,8 +83,15 @@ const source=file=>fs.readFileSync(path.join(resources,file),'utf8');
         await page.getByRole('textbox',{name:'DNS query type (e.g. AAAA)',exact:true}).fill('AAAA');
         const types=page.locator('.dcm-tile').filter({has:page.getByRole('heading',{name:'Query types excluded from logging (0)',exact:true})});
         await types.getByRole('button',{name:'Add to draft',exact:true}).click();
+        await button('Monitoring setup').click();
+        await button('Prepare local monitoring').click();
+        await button('Confirm').click();
+        assert(await button('Disable local monitoring').isVisible());
         await button('TOML editor').click();
         const draft=await page.locator('textarea').inputValue();
+        assert(draft.includes('listen_address = "127.0.0.1:9085"'));
+        assert(draft.includes('privacy_level = 2'));
+        assert(/password = "[a-f0-9]{32}"/.test(draft));
         assert(draft.includes('blocked_names_file = "/etc/blocked.txt"'));
         assert(draft.includes('log_format = "ltsv"'));
         assert(draft.includes('blocked_ips_file=42'));

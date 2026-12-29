@@ -59,7 +59,7 @@ return view.extend({
             dom.content(content,c);dom.content(actions,a);
         }
         root.appendChild(core.style());
-        root.appendChild(core.heading('DNSCrypt Manager',initial.app_version || '0.4.0'));
+        root.appendChild(core.heading('DNSCrypt Manager',initial.app_version || '0.5.0-beta.1'));
         root.appendChild(content);
         root.appendChild(E('h3',{},[_('Service management')]));
         root.appendChild(actions);

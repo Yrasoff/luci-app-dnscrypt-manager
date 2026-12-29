@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exercise real shell logic with a fake router, service and jshn.
 Runs no real DNS requests, root operations, or configuration changes."""
-import hashlib, json, os, pathlib, subprocess, tempfile, time, unittest
+import base64, hashlib, json, os, pathlib, subprocess, tempfile, time, unittest
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 PACKAGE=ROOT/'luci-app-dnscrypt-manager'
 SOURCE=PACKAGE/'root/usr/libexec/rpcd/dnscrypt-manager'
@@ -82,7 +82,7 @@ echo "unrelated syslog message"
 echo "daemon.err dnscrypt-proxy: query failed"
 ''')
         write_executable(self.d/'jsonfilter', '''#!/bin/sh
-python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); q=sys.argv[2]; print("\\n".join(str(x[q[5:]]) for x in d) if q.startswith("@[*].") else d.get("stage",""))' "$2" "$4"
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); q=sys.argv[2]; print("\\n".join(str(x[q[5:]]) for x in d) if q.startswith("@[*].") else (json.dumps(d.get(q[2:])) if isinstance(d.get(q[2:]), (dict,list)) else d.get(q[2:],"")))' "$2" "$4"
 ''')
         write_executable(self.d/'sync','#!/bin/sh\nexit 0\n')
         write_executable(self.d/'sleep','#!/bin/sh\nexit 0\n')
@@ -120,15 +120,49 @@ python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); q=sys.argv[2]; prin
         methods=self.rpc('list')
         acl=json.loads((PACKAGE/'root/usr/share/rpcd/acl.d/luci-app-dnscrypt-manager.json').read_text())['luci-app-dnscrypt-manager']
         read=set(acl['read']['ubus']['dnscrypt-manager']);write=set(acl['write']['ubus']['dnscrypt-manager'])
-        self.assertEqual(read,{'status','configuration','logs','backups','job'})
-        self.assertEqual(write,{'catalog','check','control','edit','restore','delete_backup','recover'})
+        self.assertEqual(read,{'status','configuration','logs','backups','job','metrics'})
+        self.assertEqual(write,{'catalog','check','control','edit','restore','delete_backup','recover','diagnose'})
         self.assertEqual(set(methods),read|write)
     def test_status(self):
         r=self.rpc('call','status')
         for k in ['running','enabled','installed','monitoring_section','config_present','apk_new','service_present']:
             self.assertTrue(r[k],k)
-        self.assertEqual(r['version'],'2.1.15');self.assertEqual(r['app_version'],'0.4.0')
+        self.assertEqual(r['version'],'2.1.15');self.assertEqual(r['app_version'],'0.5.0-beta.1')
         self.incoming.unlink();self.assertFalse(self.rpc('call','status')['apk_new'])
+    def test_monitoring_metrics_and_diagnostic(self):
+        token=base64.b64encode(b'dnscrypt-manager:'+b'0'*32).decode()
+        fixture={"total_queries":123,"queries_per_second":1.5,"uptime_seconds":100.5,
+                 "cache_hit_ratio":0.5,"cache_hits":50,"cache_misses":50,"avg_response_time":8.4,
+                 "blocked_queries":23,"resolver_health":[{"name":"test","proto":"DNSCrypt","status":"healthy"}],
+                 "query_types":[{"type":"A","count":123}],"top_domains":[{"domain":"secret.example"}],
+                 "recent_queries":[{"client_ip":"192.168.1.23","domain":"secret.example"}]}
+        (self.d/'metrics.json').write_text(json.dumps(fixture))
+        write_executable(self.d/'nc', """#!/bin/sh
+[ "$#" = 2 ] && [ "$1" = 127.0.0.1 ] && [ "$2" = 9085 ] || exit 9
+cat > "$TEST_ROOT/request"
+printf 'HTTP/1.0 %s Test\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n' "$(cat "$TEST_ROOT/httpstatus")"
+cat "$TEST_ROOT/metrics.json"
+""")
+        (self.d/'httpstatus').write_text('200')
+        r=self.rpc('call','metrics',body=json.dumps({'auth':token}))
+        self.assertEqual(r['total_queries'],'123')
+        self.assertEqual(json.loads(r['resolver_health']),fixture['resolver_health'])
+        self.assertNotIn('secret.example',json.dumps(r))
+        self.assertNotIn('192.168.1.23',json.dumps(r))
+        self.assertIn('GET /api/metrics HTTP/1.0', (self.d/'request').read_text())
+        self.assertIn('Authorization: Basic '+token, (self.d/'request').read_text())
+        (self.d/'httpstatus').write_text('401')
+        self.assertEqual(self.rpc('call','metrics',body=json.dumps({'auth':token}))['error'],'monitoring_auth')
+        (self.d/'httpstatus').write_text('302')
+        self.assertEqual(self.rpc('call','metrics',body=json.dumps({'auth':token}))['error'],'monitoring_unavailable')
+        self.assertEqual(self.rpc('call','metrics',body=json.dumps({'auth':token+'\\r\\n'}))['error'],'invalid_request')
+        (self.d/'httpstatus').write_text('200')
+        (self.d/'metrics.json').write_text('{"total_queries":123}')
+        self.assertEqual(self.rpc('call','metrics',body=json.dumps({'auth':token}))['error'],'monitoring_response')
+        self.assertTrue(self.rpc('call','diagnose',body=json.dumps({'domain':'example.org'}))['resolved'])
+        for bad in ['example.org,8.8.8.8','--help','x; reboot','a..b','a\\nb','x'*254]:
+            self.assertEqual(self.rpc('call','diagnose',body=json.dumps({'domain':bad}))['error'],'invalid_domain')
+        self.assert_original()
     def test_preview_exact(self):
         r=self.rpc('call','configuration')
         self.assertEqual(r['current'].encode(),self.original)

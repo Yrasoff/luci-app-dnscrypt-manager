@@ -62,5 +62,18 @@
         "luci-app-dnscrypt-manager"
       ]
     }
+  },
+  "admin/services/dnscrypt-manager/monitoring": {
+    "title": "Monitoring",
+    "order": 25,
+    "action": {
+      "type": "view",
+      "path": "dnscrypt-manager/monitoring"
+    },
+    "depends": {
+      "acl": [
+        "luci-app-dnscrypt-manager"
+      ]
+    }
   }
 }

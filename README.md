@@ -3,6 +3,26 @@
 Independent modern LuCI interface for the original [DNSCrypt Proxy](https://github.com/DNSCrypt/dnscrypt-proxy).
 First target: OpenWrt 25.12.6 (APK; architecture-independent frontend).
 
+## 0.5.0-beta.1 — native DNS monitoring and diagnostics
+
+- **Configuration → Monitoring setup** prepares a compatible native DNSCrypt 2.1.15 profile in
+  the draft. It binds only to 127.0.0.1:9085, generates a random 128-bit Basic Auth password,
+  turns off individual query logging, selects aggregate-only privacy level 2, and disables
+  Prometheus. Apply explicitly using the existing safe apply workflow. No automatic changes on
+  installation. An enabled incompatible monitoring profile is preserved.
+- **Monitoring** displays real total queries, QPS, cache hits/misses, cache hit ratio,
+  blocked requests, average response time, uptime, query types and resolver health, with search,
+  state filter, sorting and optional 15-second refresh. No client addresses or queried domains
+  are returned by the RPC. Idle/stale is not synonymous with unavailable.
+- The HTTP request is sent only to the fixed loopback endpoint via the default OpenWrt BusyBox
+  nc applet, using a bounded response and timeout, with no redirects. Requires nc, timeout and
+  jsonfilter. If 9085 is already occupied or the service does not support native monitoring,
+  metrics will be unavailable. The dashboard reads the saved configuration, so apply and reload.
+- Manual DNS diagnostics uses the daemon’s native -resolve command against the configured
+  listener. It accepts DNS hostnames and reports real returned addresses, with a bounded timeout.
+  It is also available with monitoring disabled. This is a DNS probe, not a test of every server.
+- Upgrade using the Beta channel. The stable channel remains 0.4.0.
+
 ## 0.4.0 — filtering, privacy and logging
 
 - **Filtering**: blocked DNS response and TTL, domain/IP block and allow list file paths and
@@ -158,7 +178,7 @@ CHROMIUM=/path/to/chromium node tests/test_advanced_ui.js
 
 ## Roadmap
 
-Next: rules-file management, native monitoring API and additional diagnostics.
+Next: rules-file management and additional diagnostics.
 
 ## License
 
