@@ -1,0 +1,114 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+# All operations are restricted to the existing DNSCrypt Proxy service.
+. /usr/share/libubox/jshn.sh
+
+PROG=/usr/sbin/dnscrypt-proxy
+SERVICE=/etc/init.d/dnscrypt-proxy
+CONFIG=/etc/dnscrypt-proxy2/dnscrypt-proxy.toml
+NEWCONFIG="$CONFIG.apk-new"
+MAX_CONFIG=65536
+MAX_LOG=32768
+export LC_ALL=C
+
+error() {
+    json_init
+    json_add_string error "$1"
+    json_dump
+}
+bool() {
+    local key="$1"; shift
+    if "$@" >/dev/null 2>&1; then json_add_boolean "$key" 1
+    else json_add_boolean "$key" 0; fi
+}
+section_present() {
+    grep -Eq '^[[:space:]]*\[monitoring_ui\][[:space:]]*(#.*)?$' "$CONFIG" 2>/dev/null
+}
+read_file() {
+    local key="$1" path="$2" size
+    if [ ! -f "$path" ] || [ ! -r "$path" ]; then
+        json_add_string "${key}_state" missing
+        return
+    fi
+    size=$(wc -c < "$path" 2>/dev/null) || { json_add_string "${key}_state" unreadable; return; }
+    if [ "$size" -gt "$MAX_CONFIG" ]; then
+        json_add_string "${key}_state" too_large
+        return
+    fi
+    json_add_string "${key}_state" ok
+    json_add_string "$key" "$(cat "$path")"
+}
+
+case "$1" in
+list)
+    printf '%s\n' '{"status":{},"configuration":{},"logs":{},"check":{},"control":{"action":"String"}}'
+    ;;
+call)
+    case "$2" in
+    status)
+        json_init
+        json_add_string app_version "0.1.0"
+        bool installed test -x "$PROG"
+        bool service_present test -x "$SERVICE"
+        bool running "$SERVICE" status
+        bool enabled "$SERVICE" enabled
+        bool config_present test -f "$CONFIG"
+        bool apk_new test -f "$NEWCONFIG"
+        bool monitoring_section section_present
+        json_add_string config_path "$CONFIG"
+        if [ -x "$PROG" ]; then json_add_string version "$("$PROG" -version 2>/dev/null | head -n 1)"; fi
+        json_dump
+        ;;
+    configuration)
+        json_init
+        json_add_string config_path "$CONFIG"
+        read_file current "$CONFIG"
+        read_file incoming "$NEWCONFIG"
+        json_dump
+        ;;
+    logs)
+        json_init
+        if ! command -v logread >/dev/null 2>&1; then
+            json_add_string error logread_missing
+        else
+            # Read only the bounded DNSCrypt-related part of OpenWrt's ring buffer.
+            lines="$(logread 2>/dev/null | grep -i 'dnscrypt-proxy' | tail -n 150 | tail -c "$MAX_LOG")"
+            json_add_string log "$lines"
+        fi
+        json_dump
+        ;;
+    check)
+        [ -x "$PROG" ] && [ -f "$CONFIG" ] || { error dependency_missing; exit 0; }
+        command -v timeout >/dev/null 2>&1 || { error timeout_missing; exit 0; }
+        # The daemon's own validation; no edits, no service restart.
+        result="$(timeout -s KILL 15 "$PROG" -config "$CONFIG" -check -netprobe-timeout 5 2>&1)"
+        rc=$?
+        json_init
+        json_add_int code "$rc"
+        json_add_string output "$(printf '%s' "$result" | tail -c "$MAX_LOG")"
+        json_dump
+        ;;
+    control)
+        input=$(cat)
+        json_load "$input" >/dev/null 2>&1 || { error invalid_request; exit 0; }
+        json_get_var action action
+        case "$action" in start|stop|restart|enable|disable) ;; *) error invalid_action; exit 0;; esac
+        [ -x "$SERVICE" ] && [ -x "$PROG" ] || { error dependency_missing; exit 0; }
+        command -v timeout >/dev/null 2>&1 || { error timeout_missing; exit 0; }
+        # Serialize service actions. No shell eval and no user-supplied paths.
+        lock=/tmp/dnscrypt-manager-control.lock
+        mkdir "$lock" 2>/dev/null || { error busy; exit 0; }
+        trap 'rmdir "$lock" 2>/dev/null' EXIT
+        trap 'exit 1' HUP INT TERM
+        result="$(timeout -s KILL 15 "$SERVICE" "$action" 2>&1)"
+        rc=$?
+        json_init
+        json_add_int code "$rc"
+        json_add_string output "$(printf '%s' "$result" | tail -c "$MAX_LOG")"
+        json_dump
+        ;;
+    *) exit 1 ;;
+    esac
+    ;;
+*) exit 1 ;;
+esac

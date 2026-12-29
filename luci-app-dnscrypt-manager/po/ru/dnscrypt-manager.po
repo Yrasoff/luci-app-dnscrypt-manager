@@ -1,0 +1,173 @@
+msgid ""
+msgstr ""
+"Language: ru\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "A new configuration (.apk-new) was detected. Review it in Configuration. It has not been applied."
+msgstr "Обнаружена новая конфигурация (.apk-new). Просмотрите её в разделе «Конфигурация». Она не применена."
+
+msgid "Active configuration"
+msgstr "Текущая конфигурация"
+
+msgid "Another service action is in progress. Try again later."
+msgstr "Другая операция со службой уже выполняется. Повторите позже."
+
+msgid "Autostart"
+msgstr "Автозапуск"
+
+msgid "Cancel"
+msgstr "Отмена"
+
+msgid "Check configuration"
+msgstr "Проверить конфигурацию"
+
+msgid "Close"
+msgstr "Закрыть"
+
+msgid "Command completed successfully."
+msgstr "Команда выполнена успешно."
+
+msgid "Command failed. Exit code: "
+msgstr "Ошибка выполнения. Код: "
+
+msgid "Configuration"
+msgstr "Конфигурация"
+
+msgid "Configuration cannot be read or does not exist."
+msgstr "Файл конфигурации не найден или недоступен."
+
+msgid "Configuration exceeds the 64 KiB preview limit."
+msgstr "Конфигурация превышает предел просмотра 64 КиБ."
+
+msgid "Configuration file is missing."
+msgstr "Файл конфигурации отсутствует."
+
+msgid "Configuration file: "
+msgstr "Файл конфигурации: "
+
+msgid "Confirm"
+msgstr "Подтвердить"
+
+msgid "DNSCrypt Manager"
+msgstr "DNSCrypt Manager"
+
+msgid "DNSCrypt Proxy or its configuration is missing."
+msgstr "DNSCrypt Proxy или его конфигурация отсутствует."
+
+msgid "DNSCrypt system log"
+msgstr "Системный журнал DNSCrypt"
+
+msgid "DNSCrypt version"
+msgstr "Версия DNSCrypt"
+
+msgid "Disable autostart"
+msgstr "Выключить автозапуск"
+
+msgid "Disabled"
+msgstr "Выключен"
+
+msgid "Empty response from the router."
+msgstr "Пустой ответ от роутера."
+
+msgid "Enable autostart"
+msgstr "Включить автозапуск"
+
+msgid "Enabled"
+msgstr "Включён"
+
+msgid "Go to beginning"
+msgstr "В начало"
+
+msgid "Go to end"
+msgstr "В конец"
+
+msgid "Inspect and manage DNSCrypt Proxy"
+msgstr "Просмотр и управление DNSCrypt Proxy"
+
+msgid "Invalid request."
+msgstr "Некорректный запрос."
+
+msgid "Invalid service action."
+msgstr "Недопустимая операция со службой."
+
+msgid "Latest 150 matching lines (up to 32 KiB). Logs may contain private domains or server names."
+msgstr "Последние 150 подходящих строк (до 32 КиБ). Журнал может содержать частные домены и имена серверов."
+
+msgid "Monitoring section"
+msgstr "Раздел мониторинга"
+
+msgid "Monitoring section presence does not mean monitoring is running. This version does not change configuration."
+msgstr "Наличие раздела мониторинга не означает, что он запущен. Эта версия не меняет конфигурацию."
+
+msgid "New package configuration"
+msgstr "Новая конфигурация пакета"
+
+msgid "No DNSCrypt entries in the system log."
+msgstr "В системном журнале нет записей DNSCrypt."
+
+msgid "No command output."
+msgstr "Команда не вернула текст."
+
+msgid "Not configured"
+msgstr "Не настроен"
+
+msgid "Not installed"
+msgstr "Не установлен"
+
+msgid "Overview"
+msgstr "Обзор"
+
+msgid "Present in TOML"
+msgstr "Есть в TOML"
+
+msgid "Read-only preview. Configuration may contain credentials, tokens or private server addresses. Do not share it publicly."
+msgstr "Просмотр без редактирования. Конфигурация может содержать учётные данные, токены или адреса частных серверов. Не публикуйте её."
+
+msgid "Refresh"
+msgstr "Обновить"
+
+msgid "Request failed."
+msgstr "Ошибка запроса."
+
+msgid "Restart"
+msgstr "Перезапустить"
+
+msgid "Running"
+msgstr "Работает"
+
+msgid "Service"
+msgstr "Служба"
+
+msgid "Service management"
+msgstr "Управление службой"
+
+msgid "Start"
+msgstr "Запустить"
+
+msgid "Stop"
+msgstr "Остановить"
+
+msgid "Stopped"
+msgstr "Остановлена"
+
+msgid "System Log"
+msgstr "Системный журнал"
+
+msgid "System log command is unavailable."
+msgstr "Команда системного журнала недоступна."
+
+msgid "TOML configuration"
+msgstr "Конфигурация TOML"
+
+msgid "The timeout command is unavailable. No action was performed."
+msgstr "Команда timeout недоступна. Действие не выполнялось."
+
+msgid "This may temporarily interrupt DNS resolution for the router and connected clients. Continue?"
+msgstr "Это может временно нарушить разрешение DNS на роутере и подключённых устройствах. Продолжить?"
+
+msgid "Unable to read DNSCrypt status: "
+msgstr "Не удалось получить состояние DNSCrypt: "
+
+msgid "Your session has read-only access."
+msgstr "У вашей сессии доступ только для чтения."
+

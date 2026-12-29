@@ -1,0 +1,31 @@
+name: Build DNSCrypt Manager
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Static and RPC tests
+        run: |
+          python3 tests/test_rpc.py
+          for f in $(find luci-app-dnscrypt-manager/htdocs -name '*.js'); do node --check "$f"; done
+          bash -n build.sh tools/build-po2lmo.sh tests/test_package.sh
+      - name: Fetch verified OpenWrt 25.12.6 ImageBuilder
+        run: |
+          curl -fsSL --retry 3 "https://downloads.openwrt.org/releases/25.12.6/targets/rockchip/armv8/openwrt-imagebuilder-25.12.6-rockchip-armv8.Linux-x86_64.tar.zst" -o imagebuilder.tar.zst
+          echo "cfee81dcfd592a4c28941c2aabf098ccb84d0bd4d2c2eae779bd6e210ae9ddfe  imagebuilder.tar.zst" | sha256sum -c -
+          tar --zstd -xf imagebuilder.tar.zst
+      - name: Build and verify APK
+        run: |
+          ./build.sh openwrt-imagebuilder-25.12.6-rockchip-armv8.Linux-x86_64
+          bash tests/test_package.sh openwrt-imagebuilder-25.12.6-rockchip-armv8.Linux-x86_64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: luci-app-dnscrypt-manager-0.1.0
+          path: dist/

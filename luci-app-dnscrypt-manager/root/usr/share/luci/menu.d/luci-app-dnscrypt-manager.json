@@ -1,0 +1,53 @@
+{
+  "admin/services/dnscrypt-manager": {
+    "title": "DNSCrypt Manager",
+    "order": 55,
+    "action": {
+      "type": "firstchild"
+    },
+    "depends": {
+      "acl": [
+        "luci-app-dnscrypt-manager"
+      ]
+    }
+  },
+  "admin/services/dnscrypt-manager/overview": {
+    "title": "Overview",
+    "order": 10,
+    "action": {
+      "type": "view",
+      "path": "dnscrypt-manager/overview"
+    },
+    "depends": {
+      "acl": [
+        "luci-app-dnscrypt-manager"
+      ]
+    }
+  },
+  "admin/services/dnscrypt-manager/configuration": {
+    "title": "Configuration",
+    "order": 20,
+    "action": {
+      "type": "view",
+      "path": "dnscrypt-manager/configuration"
+    },
+    "depends": {
+      "acl": [
+        "luci-app-dnscrypt-manager"
+      ]
+    }
+  },
+  "admin/services/dnscrypt-manager/log": {
+    "title": "System Log",
+    "order": 30,
+    "action": {
+      "type": "view",
+      "path": "dnscrypt-manager/log"
+    },
+    "depends": {
+      "acl": [
+        "luci-app-dnscrypt-manager"
+      ]
+    }
+  }
+}

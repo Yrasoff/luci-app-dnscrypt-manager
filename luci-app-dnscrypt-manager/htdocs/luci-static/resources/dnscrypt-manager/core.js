@@ -1,0 +1,73 @@
+'use strict';
+'require baseclass';
+'require rpc';
+'require ui';
+
+var status = rpc.declare({ object: 'dnscrypt-manager', reject: true, method: 'status' });
+var configuration = rpc.declare({ object: 'dnscrypt-manager', reject: true, method: 'configuration' });
+var logs = rpc.declare({ object: 'dnscrypt-manager', reject: true, method: 'logs' });
+var check = rpc.declare({ object: 'dnscrypt-manager', reject: true, method: 'check' });
+var control = rpc.declare({ object: 'dnscrypt-manager', reject: true, method: 'control', params: ['action'] });
+
+function errorText(code) {
+    return ({
+        dependency_missing: _('DNSCrypt Proxy or its configuration is missing.'),
+        timeout_missing: _('The timeout command is unavailable. No action was performed.'),
+        invalid_request: _('Invalid request.'),
+        invalid_action: _('Invalid service action.'),
+        busy: _('Another service action is in progress. Try again later.'),
+        logread_missing: _('System log command is unavailable.')
+    })[code] || _('Request failed.');
+}
+function checkResponse(res) {
+    if (!res || typeof res !== 'object') throw new Error(_('Empty response from the router.'));
+    if (res.error) throw new Error(errorText(res.error));
+    return res;
+}
+function notifyError(e) {
+    ui.addNotification(null, E('p', {}, [String(e && e.message || e)]), 'danger');
+}
+function writeable() {
+    return L.hasViewPermission();
+}
+function style() {
+    return E('style', {}, [
+        '.dcm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:12px 0}' +
+        '.dcm-tile{padding:14px;border:1px solid currentColor;border-color:rgba(127,127,127,.3);border-radius:8px;min-width:0}' +
+        '.dcm-label{font-size:.92em;opacity:.72;margin-bottom:7px}.dcm-value{font-size:1.32em;font-weight:600;overflow-wrap:anywhere}' +
+        '.dcm-good{color:#24956c}.dcm-warn{color:#c18024}.dcm-bad{color:#c84a4a}' +
+        '.dcm-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}' +
+        '.dcm-text{font-family:monospace;width:100%;box-sizing:border-box;min-height:360px;resize:vertical;white-space:pre;overflow:auto}' +
+        '.dcm-note{overflow-wrap:anywhere;opacity:.85}.dcm-path{font-family:monospace;overflow-wrap:anywhere}' +
+        '.dcm-result{white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto}'
+    ]);
+}
+function heading(title, version) {
+    return E('div', {}, [E('h2', {}, [title]), E('p', {class:'dcm-note'}, ['DNSCrypt Manager' + (version ? ' · ' + version : '')])]);
+}
+function tile(label, value, cls) {
+    return E('div', {class:'dcm-tile'}, [E('div',{class:'dcm-label'},[label]), E('div',{class:'dcm-value ' + (cls || '')},[value])]);
+}
+function button(label, fn, cls) {
+    return E('button', {class:'btn cbi-button ' + (cls || ''), type:'button', click:fn}, [label]);
+}
+function showResult(title, result) {
+    var ok = Number.isInteger(result.code) && result.code === 0;
+    ui.showModal(title, [
+        E('p', {class:ok ? 'dcm-good' : 'dcm-bad'}, [ok ? _('Command completed successfully.') : _('Command failed. Exit code: ') + String(result.code == null ? '—' : result.code)]),
+        E('pre', {class:'dcm-result'}, [result.output || _('No command output.')]),
+        E('div', {class:'right'}, [button(_('Close'), function(){ui.hideModal();})])
+    ]);
+}
+function confirmAction(title, msg, run) {
+    ui.showModal(title, [
+        E('p', {}, [msg]),
+        E('div',{class:'right dcm-actions'},[
+            button(_('Cancel'),function(){ui.hideModal();}),
+            button(_('Confirm'),function(){ui.hideModal();run();},'cbi-button-negative')
+        ])
+    ]);
+}
+return baseclass.extend({status:status, configuration:configuration, logs:logs, check:check, control:control,
+    checkResponse:checkResponse, notifyError:notifyError, writeable:writeable, style:style, heading:heading,
+    tile:tile, button:button, showResult:showResult, confirmAction:confirmAction});
