@@ -5,6 +5,7 @@
 
 var status = rpc.declare({ object: 'dnscrypt-manager', reject: true, method: 'status' });
 var configuration = rpc.declare({ object: 'dnscrypt-manager', reject: true, method: 'configuration' });
+var catalog = rpc.declare({ object: 'dnscrypt-manager', reject: true, method: 'catalog' });
 var logs = rpc.declare({ object: 'dnscrypt-manager', reject: true, method: 'logs' });
 var check = rpc.declare({ object: 'dnscrypt-manager', reject: true, method: 'check' });
 var control = rpc.declare({ object: 'dnscrypt-manager', reject: true, method: 'control', params: ['action'] });
@@ -54,6 +55,7 @@ function style() {
         '.dcm-text{font-family:monospace;width:100%;box-sizing:border-box;min-height:clamp(360px,60vh,850px)!important;max-height:none!important;resize:vertical!important;white-space:pre;overflow:auto}' +
         '.dcm-setting-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));align-items:stretch;gap:10px 20px;margin:12px 0}' +
         '.dcm-field{display:flex;flex-direction:column;align-self:stretch;gap:7px;min-width:0}.dcm-field>strong{flex:1 0 auto;overflow-wrap:anywhere}.dcm-field input,.dcm-field select{width:100%;box-sizing:border-box}' +
+        '.dcm-pairs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));gap:12px;margin:12px 0}.dcm-list{margin:8px 0}.dcm-list>input{width:100%;box-sizing:border-box}.dcm-list-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:8px 0;border-bottom:1px solid rgba(127,127,127,.23);min-width:0}.dcm-entry-name{min-width:0;flex:1;overflow-wrap:anywhere;white-space:normal}.dcm-entry-actions>input{flex:1 1 180px;min-width:0}.dcm-row-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.dcm-tile+.dcm-tile{margin-top:8px}.dcm-pairs>.dcm-tile{margin-top:0}' +
         '.dcm-status{padding:10px;border:1px solid rgba(127,127,127,.3);border-radius:8px;margin:12px 0}' +
         '.dcm-note{overflow-wrap:anywhere;opacity:.85}.dcm-path{font-family:monospace;overflow-wrap:anywhere}' +
         '.dcm-result{white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto}'
@@ -90,7 +92,7 @@ function textArea(label, readonly) {
         style:'min-height:clamp(360px,60vh,850px)!important;max-height:none!important;resize:vertical!important;width:100%!important;box-sizing:border-box;'});
     a.readOnly=!!readonly;return a;
 }
-return baseclass.extend({status:status, configuration:configuration, logs:logs, check:check, control:control,
+return baseclass.extend({status:status, configuration:configuration, catalog:catalog, logs:logs, check:check, control:control,
     edit:edit,job:job,backups:backups,restore:restore,deleteBackup:deleteBackup,recover:recover,textArea:textArea,
     checkResponse:checkResponse, notifyError:notifyError, writeable:writeable, style:style, heading:heading,
     tile:tile, button:button, showResult:showResult, confirmAction:confirmAction});

@@ -4,6 +4,7 @@
 'require poll';
 'require dnscrypt-manager.core as core';
 'require dnscrypt-manager.toml as toml';
+'require dnscrypt-manager.advanced as advanced';
 
 var groups=[
     {title:_('Protocols and server filters'),fields:[
@@ -41,8 +42,10 @@ return view.extend({
         var root=E('div'), panel=E('div'), tools=E('div',{class:'dcm-actions'}), status=E('div'),
             tabs=E('div',{class:'dcm-actions'}), data=initial[0], job=initial[1], backupData=initial[2],
             draft=data.current||'', selected='visual', sending=false, writable=core.writeable(), controls=[];
+        var advancedState={}, catalogData=null, catalogError='', catalogLoading=false;
         if(!writable)selected='raw';
-        function active(){return sending||activeStages.indexOf(job.stage)>=0;}
+        function editableTab(){return ['visual','servers','sources','routes','raw'].indexOf(selected)>=0;}
+        function active(){return sending||catalogLoading||activeStages.indexOf(job.stage)>=0;}
         function blocked(){return active()||job.stage==='recovery_required'||!writable||data.current_state!=='ok';}
         function changed(){return draft!==(data.current||'');}
         function updateTools(){
@@ -55,7 +58,7 @@ return view.extend({
                 var b=core.button(label,function(){if(warning)core.confirmAction(label,warning,function(){submit(mode);});else submit(mode);});
                 b.disabled=disabled;return b;
             }
-            if(selected==='visual'||selected==='raw'){
+            if(editableTab()){
                 a.push(action(_('Check draft'),'check',blocked()));
                 a.push(action(_('Save without restart'),'save',blocked()||!dirty,_('The file will be validated and saved with a backup. The running service will not be restarted; changes take effect after its next restart.')));
                 a.push(action(_('Save and apply safely'),'apply',blocked()||!dirty,_('DNSCrypt will restart after validation and backup. DNS may be temporarily unavailable. The old configuration will be restored if the DNS probe fails.')));
@@ -64,6 +67,7 @@ return view.extend({
             }
             a.push(E('span',{class:'dcm-note'},[dirty?_('Unsaved changes'):_('No unsaved changes')]));
             dom.content(tools,a);
+            controls=controls.filter(function(c){return root.contains(c);});
             controls.forEach(function(c){c.disabled=c.dcmDisabled||blocked();});
             if(rawArea)rawArea.readOnly=blocked()||selected!=='raw';
         }
@@ -148,7 +152,7 @@ return view.extend({
         }
         function paint(){
             controls=[];rawArea=null;
-            var t=[['visual',_('Visual settings')],['raw',_('TOML editor')],['incoming',_('New package configuration')],['backups',_('Backups')]];
+            var t=[['visual',_('Visual settings')],['servers',_('DNS servers')],['sources',_('Sources')],['routes',_('Anonymization')],['raw',_('TOML editor')],['incoming',_('New package configuration')],['backups',_('Backups')]];
             dom.content(tabs,t.map(function(x){var b=core.button(x[1],function(){selected=x[0];paint();},selected===x[0]?'cbi-button-action':'');b.disabled=x[0]==='incoming'&&data.incoming_state==='missing';return b;}));
             var c=[];
             if(selected==='backups')c=backupPanel();
@@ -160,14 +164,30 @@ return view.extend({
             }else if(data.current_state!=='ok'){
                 c.push(E('div',{class:'alert-message warning'},[data.current_state==='too_large'?_('Configuration exceeds the 64 KiB preview limit.'):_('Configuration cannot be read or does not exist.')]));
             }else if(selected==='visual')c=visual();
+            else if(['servers','sources','routes'].indexOf(selected)>=0)c=advanced.render(selected,{
+                draft:function(){return draft;},state:advancedState,
+                change:function(fn){if(blocked())return;try{var next=fn(draft);if(new TextEncoder().encode(next).length>65536)throw new Error('size');draft=next;paint();}
+                    catch(e){core.notifyError(new Error(_('Could not edit this entry. Check the value, duplicates, size limit or use the TOML editor.')));}},
+                register:function(c){c.disabled=c.dcmDisabled||blocked();controls.push(c);},refreshControls:updateTools,repaint:paint,
+                catalog:function(){return catalogData;},catalogError:function(){return catalogError;},loading:function(){return catalogLoading;},loadCatalog:loadCatalog
+            });
             else{
                 c.push(E('p',{class:'dcm-path'},[data.config_path||'']));
                 c.push(textPanel(draft,!writable));
             }
             dom.content(panel,c);paintStatus();updateTools();
         }
+        function loadCatalog(){
+            if(blocked())return;catalogLoading=true;catalogError='';paint();
+            core.catalog().then(core.checkResponse).then(function(r){
+                if(r.code!==0)throw new Error(r.output||_('Catalog request failed.'));
+                var names=r.names?r.names.split('\n'):[],protos=r.protos?r.protos.split('\n'):[];
+                if(names.length!==protos.length||names.some(function(n,i){return !n||!protos[i];}))throw new Error(_('Catalog request failed.'));
+                catalogData=names.map(function(n,i){return {name:n,proto:protos[i]};}).sort(function(a,b){return a.name.localeCompare(b.name);});
+            }).catch(function(e){catalogError=String(e.message||e);}).finally(function(){catalogLoading=false;paint();});
+        }
         function loadBackups(){return core.backups().then(core.checkResponse).then(function(r){backupData=r;});}
-        function loadConfig(){return core.configuration().then(core.checkResponse).then(function(r){data=r;draft=r.current||'';});}
+        function loadConfig(){return core.configuration().then(core.checkResponse).then(function(r){data=r;draft=r.current||'';catalogData=null;catalogError='';advancedState.routeIndex=-1;});}
         function reloadAll(){return Promise.all([loadConfig(),loadBackups()]).then(paint).catch(core.notifyError);}
         function submit(mode,backup){
             if(blocked())return;
@@ -188,7 +208,7 @@ return view.extend({
                 paintStatus();updateTools();
             }).catch(function(e){job.failure=String(e.message||e);paintStatus();});
         }
-        root.appendChild(core.style());root.appendChild(core.heading(_('Configuration'),'0.2.1'));
+        root.appendChild(core.style());root.appendChild(core.heading(_('Configuration'),'0.3.0'));
         root.appendChild(E('p',{class:'dcm-note'},[_('The configuration may contain credentials, tokens or private server addresses. Do not share it publicly.')]));
         root.appendChild(tabs);root.appendChild(status);root.appendChild(tools);root.appendChild(panel);
         paint();poll.add(refreshJob,3);return root;

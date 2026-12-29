@@ -1,0 +1,210 @@
+'use strict';
+'require baseclass';
+'require dom';
+'require dnscrypt-manager.core as core';
+'require dnscrypt-manager.structured as structured';
+
+function render(tab, ctx) {
+    var draft=ctx.draft(), state=ctx.state;
+    function text(s){return E('p',{class:'dcm-note'},[s]);}
+    function warning(){return E('p',{class:'alert-message warning'},[_('This section uses an unsupported TOML layout. Edit it in the TOML editor instead.')]);}
+    function safe(fn){try{return fn();}catch(e){return [warning()];}}
+    function edit(fn){ctx.change(fn);}
+    function action(label,fn,disabled){
+        var b=core.button(label,fn);b.dcmDisabled=!!disabled;ctx.register(b);return b;
+    }
+    function input(label,value,type){
+        var i=E('input',{class:'cbi-input-text',type:type||'text',value:value||'',placeholder:label,'aria-label':label});
+        ctx.register(i);return i;
+    }
+    function searchList(id,items,match,renderRow,empty){
+        var box=E('div',{class:'dcm-list'}), content=E('div'), footer=E('div',{class:'dcm-actions'}), f=state[id]||(state[id]={q:'',page:0}), PAGE=15;
+        // Search and navigation remain usable while a draft is read-only.
+        var search=E('input',{class:'cbi-input-text',type:'search',placeholder:_('Search'),'aria-label':_('Search'),value:f.q});
+        function paint(){
+            var q=f.q.toLowerCase(), filtered=items.filter(function(item){return !q||match(item).toLowerCase().indexOf(q)>=0;});
+            var pages=Math.max(1,Math.ceil(filtered.length/PAGE));f.page=Math.max(0,Math.min(f.page,pages-1));
+            var first=f.page*PAGE, visible=filtered.slice(first,first+PAGE);
+            dom.content(content,visible.length?visible.map(renderRow):[text(empty||_('No matching entries.'))]);
+            var prev=core.button(_('Previous'),function(){f.page--;paint();});
+            var next=core.button(_('Next'),function(){f.page++;paint();});
+            prev.disabled=f.page===0;next.disabled=f.page>=pages-1;
+            dom.content(footer,[E('span',{class:'dcm-note'},[(filtered.length?first+1:0)+'–'+(first+visible.length)+' / '+filtered.length+' · '+items.length]),prev,next]);
+        }
+        search.addEventListener('input',function(){f.q=search.value;f.page=0;paint();ctx.refreshControls();});
+        box.appendChild(search);box.appendChild(content);box.appendChild(footer);paint();return box;
+    }
+    function addInput(label,fn,suggestions){
+        var i=input(label,'');if(suggestions)i.setAttribute('list',suggestions);
+        var b=action(_('Add to draft'),function(){var val=i.value.trim();if(val)fn(val);});
+        i.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();if(!b.disabled)b.click();}});
+        return E('div',{class:'dcm-actions dcm-entry-actions'},[i,b]);
+    }
+    function listEditor(id,label,items,onAdd,onRemove,placeholder,suggestions){
+        return E('div',{class:'dcm-tile'},[
+            E('h3',{},[label+' ('+items.length+')']),
+            addInput(placeholder,onAdd,suggestions),
+            searchList(id,items.map(function(value,index){return {value:value,index:index};}),function(x){return x.value;},function(x){
+                return E('div',{class:'dcm-list-row'},[E('code',{class:'dcm-entry-name'},[x.value]),
+                    action(_('Remove'),function(){onRemove(x.index);})]);
+            })
+        ]);
+    }
+    function list(path,key,id,title,placeholder){
+        var items=structured.getList(draft,path,key);
+        return listEditor(id,title,items,function(v){edit(function(s){return structured.addList(s,path,key,v);});},
+            function(i){edit(function(s){return structured.removeList(s,path,key,i);});},placeholder);
+    }
+    function scalarForm(path,fields){
+        var inputs=[],g=[];
+        fields.forEach(function(f){
+            var v=structured.readValue(draft,path,f[0],f[1]),i;
+            if(f[1]==='bool'){
+                i=E('select',{class:'cbi-input-select','aria-label':f[2]},(v===null?[E('option',{value:''},[_('Unset (default)')])]:[]).concat([E('option',{value:'true'},[_('Enabled')]),E('option',{value:'false'},[_('Disabled')])]));
+                i.value=v===null?'':v;ctx.register(i);
+            }else{
+                i=input(f[2],v===null?'':v,f[1]==='int'?'number':'text');
+                if(f[1]==='int'&&v!==null)i.value=v.replace(/_/g,'');
+            }
+            inputs.push({f:f,input:i,original:i.value});
+            g.push(E('label',{class:'dcm-field'},[E('strong',{},[f[2]]),E('span',{class:'dcm-path dcm-note'},[f[0]]),i]));
+        });
+        return E('div',{},[E('div',{class:'dcm-setting-grid'},g),action(_('Update draft fields'),function(){
+            edit(function(s){
+                inputs.forEach(function(x){
+                    var v=x.input.value,f=x.f;
+                    if(v===x.original)return;
+                    if(!v&&f[1]!=='string')throw new Error('Empty scalar');
+                    if(f[1]==='int'&&(!/^[0-9]+$/.test(v)||Number(v)<24||Number(v)>168))throw new Error('Invalid refresh interval');
+                    if(f[0]==='stamp'&&!/^sdns:\/\/[A-Za-z0-9_-]+={0,2}$/.test(v))throw new Error('Invalid stamp');
+                    s=structured.setValue(s,path,f[0],f[1],v);
+                });return s;
+            });
+        })]);
+    }
+    function catalog(selected,excluded){
+        var c=[E('h3',{},[_('Resolver and relay catalog')]),
+            text(_('The catalog is read from the installed DNSCrypt configuration, not the draft. It may refresh source caches. Listed does not mean online.')),
+            action(ctx.loading()?_('Loading catalog…'):_('Load catalog from DNSCrypt'),ctx.loadCatalog,ctx.loading())];
+        if(ctx.catalogError())c.push(E('p',{class:'dcm-bad dcm-note'},[ctx.catalogError()]));
+        if(ctx.catalog()!==null){
+            var records=ctx.catalog(),mode=state.catalogMode||'all';
+            var modeSelect=E('select',{class:'cbi-input-select','aria-label':_('Catalog filter')},[
+                E('option',{value:'all'},[_('All entries')]),E('option',{value:'resolvers'},[_('Resolvers')]),E('option',{value:'relays'},[_('Relays')])]);
+            modeSelect.value=mode;
+            modeSelect.addEventListener('change',function(){state.catalogMode=modeSelect.value;ctx.repaint();});
+            c.push(modeSelect);
+            c.push(searchList('catalog',records.filter(function(x){return mode==='all'||(mode==='relays')===/relay/i.test(x.proto);}),
+                function(x){return x.name+' '+x.proto;},function(x){
+                    var isRelay=/relay/i.test(x.proto),buttons=[];
+                    if(!isRelay){
+                        buttons.push(action(selected.indexOf(x.name)>=0?_('Selected'):_('Select resolver'),function(){
+                            edit(function(s){return structured.addList(s,[],'server_names',x.name);});
+                        },selected.indexOf(x.name)>=0));
+                        buttons.push(action(excluded.indexOf(x.name)>=0?_('Excluded'):_('Exclude resolver'),function(){
+                            edit(function(s){return structured.addList(s,[],'disabled_server_names',x.name);});
+                        },excluded.indexOf(x.name)>=0));
+                    }
+                    return E('div',{class:'dcm-list-row'},[E('div',{class:'dcm-entry-name'},[E('strong',{},[x.name]),E('div',{class:'dcm-note'},[x.proto])]),E('div',{class:'dcm-row-actions'},buttons)]);
+                }));
+        }
+        return E('div',{class:'dcm-tile'},c);
+    }
+    function servers(){
+        var selected=structured.getList(draft,[],'server_names'),excluded=structured.getList(draft,[],'disabled_server_names');
+        var conflicts=selected.filter(function(s){return excluded.indexOf(s)>=0;});
+        var c=[text(_('An empty server_names list uses automatic selection; an explicit list bypasses the require_* filters. Disabled names are excluded.')),
+            E('p',{class:'dcm-note'},[(selected.length?_('Explicit server selection'):_('Automatic server selection'))+' · '+selected.length+' / '+excluded.length])];
+        if(conflicts.length)c.push(E('p',{class:'dcm-warn dcm-note'},[_('Some names occur in both lists:')+' '+conflicts.join(', ')]));
+        c.push(E('div',{class:'dcm-pairs'},[
+            list([],'server_names','selectedNames',_('Selected resolvers'),_('Resolver name')),
+            list([],'disabled_server_names','excludedNames',_('Excluded resolvers'),_('Resolver name'))
+        ]),catalog(selected,excluded));
+        return c;
+    }
+    function routes(){
+        var values=structured.getRoutes(draft), id=Number.isInteger(state.routeIndex)?state.routeIndex:-1,
+            route=id>=0&&id<values.length?values[id]:null;
+        var a=input(_('Resolver name or *'),''),b=input(_('Relay name, stamp or *'),'');
+        var records=ctx.catalog()||[], resolverNames=records.filter(function(x){return !/relay/i.test(x.proto);}),
+            relayNames=records.filter(function(x){return /relay/i.test(x.proto);});
+        a.setAttribute('list','dcm-resolver-names');b.setAttribute('list','dcm-relay-names');
+        var c=[text(_('Each route maps a resolver to one or more relays. A server name of * sets a default route. A relay value of * enables automatic relay selection.')),
+            E('datalist',{id:'dcm-resolver-names'},resolverNames.map(function(x){return E('option',{value:x.name});})),
+            E('datalist',{id:'dcm-relay-names'},relayNames.map(function(x){return E('option',{value:x.name});})),
+            E('div',{class:'dcm-actions'},[action(ctx.loading()?_('Loading catalog…'):_('Load catalog for suggestions'),ctx.loadCatalog,ctx.loading()),text(_('Catalog suggestions use the installed configuration.'))]),
+            ctx.catalogError()?E('p',{class:'dcm-bad dcm-note'},[ctx.catalogError()]):E('span'),
+            scalarForm(['anonymized_dns'],[
+                ['skip_incompatible','bool',_('Skip incompatible resolvers')],
+                ['direct_cert_fallback','bool',_('Allow direct certificate retrieval')]
+            ]),
+            E('h3',{},[_('Anonymized DNS routes')+' ('+values.length+')']),
+            E('div',{class:'dcm-actions dcm-entry-actions'},[a,b,action(_('Add route'),function(){
+                var resolver=a.value.trim(),relay=b.value.trim();
+                if(resolver&&relay)edit(function(s){var next=structured.addRoute(s,resolver,relay);state.routeIndex=values.length;return next;});
+            })])];
+        c.push(searchList('routes',values.map(function(r,index){return {r:r,index:index};}),function(x){return x.r.server+' '+x.r.via.join(' ');},function(x){
+            var open=core.button(_('Edit'),function(){state.routeIndex=x.index;ctx.repaint();});
+            return E('div',{class:'dcm-list-row'},[E('div',{class:'dcm-entry-name'},[E('strong',{},[x.r.server]),E('div',{class:'dcm-note'},[x.r.via.length+' '+_('Relays')])]),E('div',{class:'dcm-row-actions'},[open,action(_('Remove'),function(){
+                core.confirmAction(_('Remove route'),_('Remove this route from the draft?'),function(){edit(function(s){var next=structured.routeChange(s,x.index,'remove');state.routeIndex=-1;return next;});});
+            })])]);
+        }));
+        if(route){
+            var n=input(_('Resolver name or *'),route.server);n.setAttribute('list','dcm-resolver-names');
+            c.push(E('div',{class:'dcm-tile'},[E('h3',{},[_('Edit route')+': '+route.server]),
+                E('div',{class:'dcm-actions dcm-entry-actions'},[n,action(_('Update draft fields'),function(){edit(function(s){return structured.routeChange(s,id,'rename',n.value.trim());});})]),
+                text(_('Keep at least one relay in a route. Remove the entire route if it is no longer needed.')),
+                listEditor('routeRelays'+id,_('Relays'),route.via,function(v){edit(function(s){return structured.routeChange(s,id,'addRelay',v);});},
+                    function(i){edit(function(s){return structured.routeChange(s,id,'removeRelay',i);});},_('Relay name, stamp or *'),'dcm-relay-names')
+            ]));
+        }
+        return c;
+    }
+    var sourceFields=[
+        ['cache_file','string',_('Cache file')],
+        ['minisign_key','string',_('Minisign public key')],
+        ['refresh_delay','int',_('Refresh interval (hours)')],
+        ['prefix','string',_('Name prefix')],
+        ['format','string',_('Source format')],
+        ['url','string',_('Legacy source URL')]
+    ];
+    function sourceTables(kind){
+        var isStatic=kind==='static',names=structured.tables(draft,kind),id=state[kind],n=input(isStatic?_('Static entry name'):_('Source name'),'');
+        var fields=isStatic?[input(_('DNS stamp'),'')]:[input(_('First source URL (optional)'),''),input(_('Cache file'),''),input(_('Minisign public key'),'')];
+        var c=[E('h3',{},[(isStatic?_('Static DNS entries'):_('Resolver sources'))+' ('+names.length+')']),
+            E('div',{class:'dcm-actions dcm-entry-actions'},[n].concat(fields,[action(isStatic?_('Add static entry'):_('Add source'),function(){
+                var k=n.value.trim(),v=fields.map(function(f){return f.value.trim();});
+                if(!k)return;
+                edit(function(s){
+                    var data;
+                    if(isStatic){if(!/^sdns:\/\/[A-Za-z0-9_-]+={0,2}$/.test(v[0]))throw new Error('Invalid stamp');data={stamp:v[0]};}
+                    else {if(!v[1]||!v[2])throw new Error('Required source fields');data={urls:v[0]?[v[0]]:[],cache_file:v[1],minisign_key:v[2],refresh_delay:72,prefix:''};}
+                    var next=structured.createTable(s,kind,k,data);state[kind]=k;return next;
+                });
+            })]))];
+        c.push(searchList(kind+'Tables',names,function(x){return x;},function(x){
+            return E('div',{class:'dcm-list-row'},[E('code',{class:'dcm-entry-name'},[x]),E('div',{class:'dcm-row-actions'},[
+                core.button(_('Edit'),function(){state[kind]=x;ctx.repaint();}),
+                action(_('Remove'),function(){core.confirmAction(_('Remove table'),_('Remove this entire table and its settings from the draft? Other TOML sections and references to names are kept.'),function(){
+                    edit(function(s){var next=structured.removeTable(s,kind,x);if(state[kind]===x)state[kind]=null;return next;});
+                });})
+            ])]);
+        }));
+        if(names.indexOf(id)>=0){
+            c.push(E('div',{class:'dcm-tile'},[E('h3',{},[id])].concat(safe(function(){
+                return isStatic?[scalarForm([kind,id],[['stamp','string',_('DNS stamp')]])]:[
+                    text(_('Keep the trusted Minisign key. Empty URLs are suitable only for an existing signed local cache.')),
+                    scalarForm([kind,id],sourceFields),
+                    list([kind,id],'urls','sourceUrls'+id,_('Source URLs'),_('Source URL'))
+                ];
+            }))));
+        }
+        return c;
+    }
+    if(tab==='servers')return safe(servers);
+    if(tab==='routes')return safe(routes);
+    if(tab==='sources')return [text(_('Source and static-entry changes affect only the draft; cache files are not changed by the editor itself.'))]
+        .concat(safe(function(){return sourceTables('sources');}),safe(function(){return sourceTables('static');}));
+    return [];
+}
+return baseclass.extend({render:render});

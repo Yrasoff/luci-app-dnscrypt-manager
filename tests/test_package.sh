@@ -8,7 +8,7 @@ pkg="$PWD/luci-app-dnscrypt-manager"
 version=$(sed -n 's/^PKG_VERSION:=//p' "$pkg/Makefile")
 revision=$(sed -n 's/^PKG_RELEASE:=//p' "$pkg/Makefile")
 mkdir -p "$tmp/root"
-for dep in luci-base dnscrypt-proxy2 rpcd jshn coreutils-timeout; do
+for dep in luci-base dnscrypt-proxy2 rpcd jshn jsonfilter coreutils-timeout; do
   "$apk" mkpkg --info "name:$dep" --info 'version:1.0-r1' --info 'arch:noarch' --output "$tmp/$dep.apk"
 done
 "$apk" --allow-untrusted --root "$tmp/root" --initdb --no-network --no-scripts --usermode --force-non-repository add "$tmp"/*.apk "$PWD/dist/luci-app-dnscrypt-manager-$version-r$revision.apk"

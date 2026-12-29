@@ -400,3 +400,201 @@ msgstr "Неподдерживаемое значение"
 msgid "Visual settings"
 msgstr "Визуальные настройки"
 
+
+msgid "Add route"
+msgstr "Добавить маршрут"
+
+msgid "Add source"
+msgstr "Добавить источник"
+
+msgid "Add static entry"
+msgstr "Добавить статическую запись"
+
+msgid "Add to draft"
+msgstr "Добавить в черновик"
+
+msgid "All entries"
+msgstr "Все записи"
+
+msgid "Allow direct certificate retrieval"
+msgstr "Разрешить прямое получение сертификатов"
+
+msgid "An empty server_names list uses automatic selection; an explicit list bypasses the require_* filters. Disabled names are excluded."
+msgstr "Пустой список server_names использует автоматический выбор; явный список обходит фильтры require_*. Исключённые имена блокируются."
+
+msgid "Anonymized DNS routes"
+msgstr "Маршруты анонимизации DNS"
+
+msgid "Automatic server selection"
+msgstr "Автоматический выбор серверов"
+
+msgid "Cache file"
+msgstr "Файл кэша"
+
+msgid "Catalog filter"
+msgstr "Фильтр каталога"
+
+msgid "Catalog suggestions use the installed configuration."
+msgstr "Подсказки каталога основаны на сохранённой конфигурации."
+
+msgid "DNS stamp"
+msgstr "DNS Stamp"
+
+msgid "Each route maps a resolver to one or more relays. A server name of * sets a default route. A relay value of * enables automatic relay selection."
+msgstr "Маршрут связывает DNS-сервер с одним или несколькими ретрансляторами. Имя сервера * задаёт маршрут по умолчанию. Значение ретранслятора * включает автоматический выбор."
+
+msgid "Edit"
+msgstr "Редактировать"
+
+msgid "Edit route"
+msgstr "Редактировать маршрут"
+
+msgid "Exclude resolver"
+msgstr "Исключить сервер"
+
+msgid "Excluded"
+msgstr "Исключён"
+
+msgid "Excluded resolvers"
+msgstr "Исключённые DNS-серверы"
+
+msgid "Explicit server selection"
+msgstr "Ручной выбор серверов"
+
+msgid "First source URL (optional)"
+msgstr "Первый URL источника (необязательно)"
+
+msgid "Keep at least one relay in a route. Remove the entire route if it is no longer needed."
+msgstr "В маршруте должен остаться хотя бы один ретранслятор. Если маршрут не нужен, удалите его целиком."
+
+msgid "Keep the trusted Minisign key. Empty URLs are suitable only for an existing signed local cache."
+msgstr "Сохраняйте доверенный ключ Minisign. Пустой список URL подходит только для существующего подписанного локального кэша."
+
+msgid "Legacy source URL"
+msgstr "Устаревший параметр URL"
+
+msgid "Load catalog for suggestions"
+msgstr "Загрузить каталог для подсказок"
+
+msgid "Load catalog from DNSCrypt"
+msgstr "Загрузить каталог из DNSCrypt"
+
+msgid "Loading catalog…"
+msgstr "Загрузка каталога…"
+
+msgid "Minisign public key"
+msgstr "Открытый ключ Minisign"
+
+msgid "Name prefix"
+msgstr "Префикс имён"
+
+msgid "Next"
+msgstr "Далее"
+
+msgid "No matching entries."
+msgstr "Нет подходящих записей."
+
+msgid "Previous"
+msgstr "Назад"
+
+msgid "Refresh interval (hours)"
+msgstr "Интервал обновления (ч)"
+
+msgid "Relay name, stamp or *"
+msgstr "Имя ретранслятора, Stamp или *"
+
+msgid "Relays"
+msgstr "Ретрансляторы"
+
+msgid "Remove"
+msgstr "Удалить"
+
+msgid "Remove route"
+msgstr "Удалить маршрут"
+
+msgid "Remove table"
+msgstr "Удалить секцию"
+
+msgid "Remove this entire table and its settings from the draft? Other TOML sections and references to names are kept."
+msgstr "Удалить эту секцию со всеми её параметрами из черновика? Остальные секции TOML и ссылки на имена сохранятся."
+
+msgid "Remove this route from the draft?"
+msgstr "Удалить этот маршрут из черновика?"
+
+msgid "Resolver and relay catalog"
+msgstr "Каталог DNS-серверов и ретрансляторов"
+
+msgid "Resolver name"
+msgstr "Имя DNS-сервера"
+
+msgid "Resolver name or *"
+msgstr "Имя DNS-сервера или *"
+
+msgid "Resolver sources"
+msgstr "Источники DNS-серверов"
+
+msgid "Resolvers"
+msgstr "DNS-серверы"
+
+msgid "Search"
+msgstr "Поиск"
+
+msgid "Select resolver"
+msgstr "Выбрать сервер"
+
+msgid "Selected"
+msgstr "Выбран"
+
+msgid "Selected resolvers"
+msgstr "Выбранные DNS-серверы"
+
+msgid "Skip incompatible resolvers"
+msgstr "Пропускать несовместимые серверы"
+
+msgid "Some names occur in both lists:"
+msgstr "Некоторые имена присутствуют в обоих списках:"
+
+msgid "Source URL"
+msgstr "URL источника"
+
+msgid "Source URLs"
+msgstr "URL источника"
+
+msgid "Source and static-entry changes affect only the draft; cache files are not changed by the editor itself."
+msgstr "Изменения источников и статических записей вносятся только в черновик. Сам редактор не изменяет файлы кэша."
+
+msgid "Source format"
+msgstr "Формат источника"
+
+msgid "Source name"
+msgstr "Имя источника"
+
+msgid "Static DNS entries"
+msgstr "Статические DNS-записи"
+
+msgid "Static entry name"
+msgstr "Имя статической записи"
+
+msgid "The catalog is read from the installed DNSCrypt configuration, not the draft. It may refresh source caches. Listed does not mean online."
+msgstr "Каталог читается из сохранённой конфигурации DNSCrypt, а не из черновика. Возможно обновление кэша источников. Наличие в каталоге не означает доступность сервера."
+
+msgid "This section uses an unsupported TOML layout. Edit it in the TOML editor instead."
+msgstr "Секция использует неподдерживаемую структуру TOML. Для её изменения используйте редактор TOML."
+
+msgid "Update draft fields"
+msgstr "Обновить поля черновика"
+
+msgid "Anonymization"
+msgstr "Анонимизация"
+
+msgid "Catalog request failed."
+msgstr "Не удалось получить каталог."
+
+msgid "Could not edit this entry. Check the value, duplicates, size limit or use the TOML editor."
+msgstr "Не удалось изменить запись. Проверьте значение, дубликаты и лимит размера или используйте редактор TOML."
+
+msgid "DNS servers"
+msgstr "DNS-серверы"
+
+msgid "Sources"
+msgstr "Источники"

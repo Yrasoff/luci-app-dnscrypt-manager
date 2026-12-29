@@ -60,9 +60,12 @@ case "$3" in
 -check)
   if grep -q INVALID_TOML "$2"; then echo "Invalid config"; exit 1; fi
   printf 'Configuration OK\\n'; exit 0 ;;
+-list-all)
+  if grep -q CATALOG_ERROR "$2"; then echo "catalog unavailable" >&2; exit 1; fi
+  printf '%s\n' '[{"name":"example","proto":"DNSCrypt"},{"name":"anon-example","proto":"DNSCrypt relay"}]'; exit 0 ;;
 -resolve)
   if grep -q BROKEN_DNS "$2"; then printf 'IPv4 addresses: -\\n'; exit 0; fi
-  printf 'IPv4 addresses: 192.0.2.1\\n'; exit 0 ;;
+  printf 'IPv4 addresses: 192.0.3.0\\n'; exit 0 ;;
 *) exit 7;;
 esac
 ''')
@@ -79,7 +82,7 @@ echo "unrelated syslog message"
 echo "daemon.err dnscrypt-proxy: query failed"
 ''')
         write_executable(self.d/'jsonfilter', '''#!/bin/sh
-python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("stage",""))' "$2"
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); q=sys.argv[2]; print("\\n".join(str(x[q[5:]]) for x in d) if q.startswith("@[*].") else d.get("stage",""))' "$2" "$4"
 ''')
         write_executable(self.d/'sync','#!/bin/sh\nexit 0\n')
         write_executable(self.d/'sleep','#!/bin/sh\nexit 0\n')
@@ -118,13 +121,13 @@ python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("stage",""))
         acl=json.loads((PACKAGE/'root/usr/share/rpcd/acl.d/luci-app-dnscrypt-manager.json').read_text())['luci-app-dnscrypt-manager']
         read=set(acl['read']['ubus']['dnscrypt-manager']);write=set(acl['write']['ubus']['dnscrypt-manager'])
         self.assertEqual(read,{'status','configuration','logs','backups','job'})
-        self.assertEqual(write,{'check','control','edit','restore','delete_backup','recover'})
+        self.assertEqual(write,{'catalog','check','control','edit','restore','delete_backup','recover'})
         self.assertEqual(set(methods),read|write)
     def test_status(self):
         r=self.rpc('call','status')
         for k in ['running','enabled','installed','monitoring_section','config_present','apk_new','service_present']:
             self.assertTrue(r[k],k)
-        self.assertEqual(r['version'],'2.1.15');self.assertEqual(r['app_version'],'0.2.1')
+        self.assertEqual(r['version'],'2.1.15');self.assertEqual(r['app_version'],'0.3.0')
         self.incoming.unlink();self.assertFalse(self.rpc('call','status')['apk_new'])
     def test_preview_exact(self):
         r=self.rpc('call','configuration')
@@ -136,6 +139,18 @@ python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("stage",""))
     def test_logs(self):
         r=self.rpc('call','logs')
         self.assertIn('query failed',r['log']);self.assertNotIn('unrelated',r['log'])
+    def test_catalog(self):
+        r=self.rpc('call','catalog')
+        self.assertEqual(r['code'],0)
+        self.assertEqual(r['names'].splitlines(),['example','anon-example'])
+        self.assertEqual(r['protos'].splitlines(),['DNSCrypt','DNSCrypt relay'])
+        self.assert_original()
+        self.assertIn('-list-all -include-relays -json',self.calllog.read_text())
+        self.config.write_bytes(self.original+b'# CATALOG_ERROR\n')
+        r=self.rpc('call','catalog')
+        self.assertEqual(r['code'],1)
+        self.assertIn('catalog unavailable',r['output'])
+        self.assertNotIn('names',r)
     def test_service_controls(self):
         self.assertEqual(self.rpc('call','check')['code'],0)
         for action in ['start','stop','restart','enable','disable']:

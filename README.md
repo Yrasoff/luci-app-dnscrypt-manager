@@ -3,6 +3,28 @@
 Independent modern LuCI interface for the original [DNSCrypt Proxy](https://github.com/DNSCrypt/dnscrypt-proxy).
 First target: OpenWrt 25.12.6 (APK; architecture-independent frontend).
 
+## 0.3.0 — resolvers, sources and anonymization (test release)
+
+- DNS servers: search and paginated editing of `server_names` and `disabled_server_names`,
+  with explicit/automatic selection and duplicate-list warnings.
+- Optional catalog: uses the installed daemon's `-list-all -include-relays -json`,
+  with protocol labels, search, add/exclude actions and route suggestions. This lists registered
+  entries, not live health or latency, and may refresh configured source caches. The request
+  is bounded to 15 seconds and the catalog is limited to 64 KiB of extracted name/protocol data.
+- Sources: add, edit and remove explicit `[sources.name]` tables; manage URLs, cache file, Minisign
+  key, refresh interval, prefix, format and legacy URL. Add/edit/remove `[static.name]` DNS stamps.
+- Anonymization: search and paginate `routes`, add/remove/rename routes, add/remove relay names
+  or stamps, set `skip_incompatible` and `direct_cert_fallback`.
+- All tabs share one draft and the existing validate/save/apply/backup pipeline. Visual edits
+  splice targeted values, preserving unrelated TOML text and comments. Explicit removal of a
+  table or route removes that object; references in other lists/routes are not automatically cleaned up. Dotted assignments, inline parent tables, array-of-tables
+  routes or other unsupported layouts must be edited in the raw TOML tab.
+- The 64 KiB full-file limit remains. A synthetic config with 245 resolvers and 180 routes is
+  covered by the structured-editor tests. Real router and Vantage integration still need testing.
+- An explicit `server_names` list bypasses `require_*` filters. Anonymization choices may change
+  privacy or connectivity; choose trusted sources, keys and independent relays. Use Check draft
+  and retain local access before live apply.
+
 ## 0.2.1 — layout fix
 
 - Align visual setting labels, TOML keys and inputs within each grid row, even when translated labels wrap.
@@ -86,7 +108,7 @@ Remove the interface (the DNSCrypt daemon and its TOML remain untouched):
 apk del luci-app-dnscrypt-manager
 ```
 
-Required packages: luci-base, dnscrypt-proxy2, rpcd, jshn, coreutils-timeout.
+Required packages: luci-base, dnscrypt-proxy2, rpcd, jshn, jsonfilter, coreutils-timeout.
 OpenWrt 24.10/IPK support is planned. The app uses the stock BusyBox flock/setsid commands on OpenWrt 25.12.
 
 ## Build
@@ -102,11 +124,12 @@ SHA256SUMS. Existing releases are never overwritten by the workflow.
 Optional browser layout regression test (requires Playwright and Chromium):
 ```sh
 CHROMIUM=/path/to/chromium node tests/test_layout.js
+CHROMIUM=/path/to/chromium node tests/test_advanced_ui.js
 ```
 
 ## Roadmap
 
-Next: resolver selection, source and relay management, native monitoring API, filtering, privacy settings, Stable/Beta updates.
+Next: filtering, privacy settings, native monitoring API, diagnostics and Stable/Beta updates.
 
 ## License
 

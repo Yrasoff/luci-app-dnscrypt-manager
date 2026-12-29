@@ -50,13 +50,13 @@ prepare_job() {
 }
 case "$1" in
 list)
-    printf '%s\n' '{"status":{},"configuration":{},"logs":{},"check":{},"control":{"action":"String"},"edit":{"mode":"String","expected":"String","content":"String"},"job":{},"backups":{},"restore":{"mode":"String","expected":"String","name":"String"},"delete_backup":{"name":"String"},"recover":{}}'
+    printf '%s\n' '{"status":{},"configuration":{},"logs":{},"catalog":{},"check":{},"control":{"action":"String"},"edit":{"mode":"String","expected":"String","content":"String"},"job":{},"backups":{},"restore":{"mode":"String","expected":"String","name":"String"},"delete_backup":{"name":"String"},"recover":{}}'
     ;;
 call)
     case "$2" in
     status)
         json_init
-        json_add_string app_version "0.2.1"
+        json_add_string app_version "0.3.0"
         bool installed test -x "$PROG"
         bool service_present test -x "$SERVICE"
         bool running "$SERVICE" status
@@ -80,6 +80,40 @@ call)
         else
             lines="$(logread 2>/dev/null | grep -i 'dnscrypt-proxy\|dnscrypt-manager' | tail -n 150 | tail -c "$MAX_LOG")"
             json_add_string log "$lines"
+        fi
+        json_dump
+        ;;
+    catalog)
+        [ -x "$PROG" ] && safe_config || { error dependency_missing; exit 0; }
+        command -v timeout >/dev/null 2>&1 && command -v jsonfilter >/dev/null 2>&1 || { error tools_missing; exit 0; }
+        take_lock || { error busy; exit 0; }
+        [ ! -e "$PENDING" ] || { error recovery_pending; exit 0; }
+        tmp=$(mktemp -d /tmp/dcm-catalog.XXXXXX) || { error storage; exit 0; }
+        trap 'rm -rf "$tmp"' EXIT
+        # Run only on request, against the installed configuration. Bound
+        # transfer size, temporary disk use and duration; stderr is separate.
+        ( ulimit -f 2048 || exit 1; exec timeout -s KILL 15 "$PROG" -config "$CONFIG" -list-all -include-relays -json -netprobe-timeout 5 ) >"$tmp/catalog" 2>"$tmp/error"
+        rc=$?
+        if [ "$rc" -eq 0 ]; then
+            if grep -Eq '^[[:space:]]*(null|\[\])[[:space:]]*$' "$tmp/catalog"; then
+                : > "$tmp/names"; : > "$tmp/protos"
+            elif ! jsonfilter -i "$tmp/catalog" -e '@[*].name' >"$tmp/names" ||
+                 ! jsonfilter -i "$tmp/catalog" -e '@[*].proto' >"$tmp/protos"; then
+                rc=1; printf '%s\n' 'Cannot parse DNSCrypt catalog JSON.' >> "$tmp/error"
+            fi
+        fi
+        if [ "$rc" -eq 0 ]; then
+            names_size=$(wc -c < "$tmp/names"); protos_size=$(wc -c < "$tmp/protos")
+            if [ "$((names_size + protos_size))" -gt 65536 ] ||
+                [ "$(wc -l < "$tmp/names")" != "$(wc -l < "$tmp/protos")" ]; then
+                rc=1; printf '%s\n' 'DNSCrypt catalog is too large or inconsistent.' >> "$tmp/error"
+            fi
+        fi
+        json_init; json_add_int code "$rc"
+        if [ "$rc" -eq 0 ]; then
+            json_add_string names "$(cat "$tmp/names")"; json_add_string protos "$(cat "$tmp/protos")"
+        else
+            json_add_string output "$(tail -c "$MAX_LOG" "$tmp/error")"
         fi
         json_dump
         ;;
