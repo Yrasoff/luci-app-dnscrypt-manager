@@ -3,6 +3,21 @@
 Independent modern LuCI interface for the original [DNSCrypt Proxy](https://github.com/DNSCrypt/dnscrypt-proxy).
 First target: OpenWrt 25.12.6 (APK; architecture-independent frontend).
 
+## 0.4.0-beta.1 — filtering, privacy and logging
+
+- **Filtering**: blocked DNS response and TTL, domain/IP block and allow list file paths and
+  log formats, forwarding/cloaking file paths, cloak TTL/PTR and captive portal map.
+- **Privacy and logging**: per-query DNSCrypt keys, TLS session tickets, EDNS client subnet
+  list, application logging and log retention, query/NX logging and ignored DNS query types.
+- Supported settings are based on the official DNSCrypt Proxy 2.1.15 example configuration.
+  New fields update the shared draft on change. Clearing a nonempty field removes its assignment.
+  Unsupported values/layouts are protected. Other settings and comments remain intact.
+- Only TOML settings are edited. Referenced rules/log files are not created, fetched, edited
+  or backed up. DNSCrypt remains the authoritative validator before saving and safe apply.
+- Updating from 0.3.1: open Services → DNSCrypt Manager → Updates, choose Beta, check and install.
+  Stable remains 0.3.1. Beta is for testing; keep local access before applying DNS changes.
+  Native monitoring, rules-file editing and additional diagnostics remain future work.
+
 ## 0.3.1 — LuCI updates and long lists
 
 - Search and scroll through all servers and routes. Collapse source, static and route editors.
@@ -143,7 +158,7 @@ CHROMIUM=/path/to/chromium node tests/test_advanced_ui.js
 
 ## Roadmap
 
-Next: filtering, privacy settings, native monitoring API, diagnostics and Stable/Beta updates.
+Next: rules-file management, native monitoring API and additional diagnostics.
 
 ## License
 

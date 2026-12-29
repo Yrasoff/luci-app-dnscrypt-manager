@@ -199,6 +199,106 @@ function render(tab, ctx) {
         }
         return c;
     }
+    // Each completed input change updates only its assignment in the shared draft.
+    // Unknown or ambiguous entries are locked individually, so other supported
+    // options in the same section remain editable.
+    function settingsCard(title,description,path,fields){
+        var notes=[],g=fields.map(function(f){
+            var key=f[0], type=f[1], label=f[2], options=f[3], supported=true, v=null, i;
+            try{v=structured.readValue(draft,path,key,type==='enum'?'string':type);}
+            catch(e){supported=false;}
+            if(type==='int'&&v!==null)v=v.replace(/_/g,'');
+            if(type==='bool'||type==='enum'){
+                var choices=type==='bool'?[['true',_('Enabled')],['false',_('Disabled')]]:options;
+                var opts=[E('option',{value:''},[_('Unset (default)')])];
+                if(v!==null&&v!==''&&!choices.some(function(c){return c[0]===v;}))
+                    opts.push(E('option',{value:v},[v]));
+                i=E('select',{class:'cbi-input-select','aria-label':label},opts.concat(choices.map(function(c){return E('option',{value:c[0]},[c[1]]); })));
+                i.value=v===null?'':v;
+            }else{
+                i=E('input',{class:'cbi-input-text',type:type==='int'?'number':'text',placeholder:_('Unset (default)'),'aria-label':label,value:v===null?'':v});
+                if(type==='int'){i.min=options[0];i.max=options[1];i.step=1;}
+            }
+            i.dcmDisabled=!supported;ctx.register(i);
+            var original=i.value;
+            i.addEventListener('change',function(){
+                var value=i.value;if(value===original)return;
+                var typeName=type==='enum'?'string':type;
+                if(type==='int'&&(i.validity.badInput||(value&&(!/^[0-9]+$/.test(value)||Number(value)<options[0]||Number(value)>options[1])))){
+                    i.value=original;core.notifyError(new Error(_('Enter a number within the allowed range.')));return;
+                }
+                if(ctx.change(function(s){return value===''?structured.unsetValue(s,path,key,typeName):structured.setValue(s,path,key,typeName,value);},true))original=value;
+                else i.value=original;
+            });
+            var children=[E('strong',{},[label]),E('span',{class:'dcm-note dcm-path'},[path.concat(key).join('.')]),i];
+            if(!supported)notes.push(E('p',{class:'dcm-warn dcm-note'},[label+' · '+_('Unsupported value or layout; use the TOML editor.')]));
+            else if(f[4])notes.push(text(label+' · '+f[4]));
+            return E('label',{class:'dcm-field'},children);
+        });
+        return E('div',{class:'dcm-tile'},[E('h3',{},[title]),text(description),E('div',{class:'dcm-setting-grid'},g)].concat(notes));
+    }
+    var formats=[['tsv','TSV'],['ltsv','LTSV']];
+    function filterCard(key,title,description){
+        return settingsCard(title,description,[key],[
+            [key+'_file','string',_('Rules file')],
+            ['log_file','string',_('Log file')],
+            ['log_format','enum',_('Log format'),formats]
+        ]);
+    }
+    function filtering(){
+        return [
+            text(_('Field changes go directly into the shared draft. Clear a field or choose Unset to remove its setting. Check and apply the draft as usual.')),
+            text(_('File paths may be absolute or relative to the configuration directory. This editor neither creates nor modifies the referenced files. Allow lists can bypass blocking rules.')),
+            settingsCard(_('Blocked query response'),_('Controls synthetic DNS replies for blocked requests.'),[],[
+                ['blocked_query_response','string',_('Response type'),null,_('refused, hinfo, or a:<IPv4>,aaaa:<IPv6>')],
+                ['reject_ttl','int',_('Blocked response TTL (s)'),[0,2147483647]]
+            ]),
+            filterCard('blocked_names',_('Blocked domains'),_('Domain name patterns to block.')),
+            filterCard('blocked_ips',_('Blocked IP addresses'),_('IP address patterns to block in DNS answers.')),
+            filterCard('allowed_names',_('Allowed domains'),_('Matching domains bypass name and IP filters.')),
+            filterCard('allowed_ips',_('Allowed IP addresses'),_('Matching IP answers bypass IP filters.')),
+            settingsCard(_('Forwarding and cloaking'),_('Forwarding sends matching domains to dedicated DNS servers; cloaking supplies predefined answers. Verify that forwarding does not expose private DNS queries.'),[],[
+                ['forwarding_rules','string',_('Forwarding rules file')],
+                ['cloaking_rules','string',_('Cloaking rules file')],
+                ['cloak_ttl','int',_('Cloaking TTL (s)'),[0,2147483647]],
+                ['cloak_ptr','bool',_('Reverse lookups for cloaked names')]
+            ]),
+            settingsCard(_('Captive portals'),_('Optional mapping for operating system connectivity checks.'),['captive_portals'],[
+                ['map_file','string',_('Captive portal map file')]
+            ])
+        ];
+    }
+    function privacy(){
+        return [
+            text(_('Field changes go directly into the shared draft. Clear a field or choose Unset to remove its setting. Check and apply the draft as usual.')),
+            settingsCard(_('Transport privacy'),_('These options may increase CPU usage or latency. They do not guarantee anonymity.'),[],[
+                ['dnscrypt_ephemeral_keys','bool',_('Unique DNSCrypt key per query')],
+                ['tls_disable_session_tickets','bool',_('Disable TLS session tickets')]
+            ]),
+            text(_('EDNS client subnet values are included in outgoing queries. They can reveal network information to upstream resolvers. Leave the list empty if you do not need this feature.')),
+            ...safe(function(){return [list([],'edns_client_subnet','clientSubnets',_('EDNS client subnets'),_('Network in CIDR notation'))];}),
+            settingsCard(_('Application logging'),_('The main application log file is not automatically rotated by DNSCrypt. On a router, persistent logs can consume flash space.'),[],[
+                ['use_syslog','bool',_('Use system logger')],
+                ['log_file','string',_('Application log file')],
+                ['log_file_latest','bool',_('Keep only latest launch log')],
+                ['log_files_max_size','int',_('Maximum rotated log size (MB)'),[0,2147483647],_('0 means unlimited.')],
+                ['log_files_max_age','int',_('Log retention (days)'),[0,2147483647]],
+                ['log_files_max_backups','int',_('Maximum log backups'),[0,2147483647],_('0 keeps all backups.')]
+            ]),
+            text(_('Query logs can contain visited domains and client addresses. Leave log file paths unset when logging is not needed.')),
+            settingsCard(_('Query logging'),_('Optional log of DNS queries.'),['query_log'],[
+                ['file','string',_('Query log file')],
+                ['format','enum',_('Log format'),formats]
+            ]),
+            ...safe(function(){return [list(['query_log'],'ignored_qtypes','ignoredQtypes',_('Query types excluded from logging'),_('DNS query type (e.g. AAAA)'))];}),
+            settingsCard(_('Nonexistent domain logging'),_('Optional log of queries for nonexistent zones.'),['nx_log'],[
+                ['file','string',_('Nonexistent domain log file')],
+                ['format','enum',_('Log format'),formats]
+            ])
+        ];
+    }
+    if(tab==='filtering')return safe(filtering);
+    if(tab==='privacy')return safe(privacy);
     if(tab==='servers')return safe(servers);
     if(tab==='routes')return safe(routes);
     if(tab==='sources')return [text(_('Source and static-entry changes affect only the draft; cache files are not changed by the editor itself.'))]

@@ -81,7 +81,7 @@ jobs:
           cat > notes.md <<'NOTES'
           DNSCrypt Manager for OpenWrt 25.12 (APK, noarch).
 
-          Scrollable searchable lists, collapsible editors, a ten-second apply notification and Stable/Beta updates from LuCI.
+          Filtering and forwarding/cloaking settings, transport privacy, application/query logging, and EDNS client subnet lists. All changes share the existing validated TOML draft and safe apply workflow.
 
           This is a test release: live apply should be tested on a router with local terminal access. Installing the interface does not restart DNSCrypt or change its TOML. See the README for direct wget installation with SHA256 verification and known limitations.
           NOTES

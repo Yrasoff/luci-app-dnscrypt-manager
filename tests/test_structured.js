@@ -90,8 +90,34 @@ assert.equal(t.addList('# first\r\n[static]\r\n',[],'server_names','a'),'server_
 assert.deepEqual(t.getList(t.removeList('server_names = ["a", "b"]',[],'server_names',1),[],'server_names'),['a']);
 assert.equal(t.addList('server_names = ["a"]',[],'server_names','b'),'server_names = ["a", "b"]');
 assert.equal(t.getRoutes(t.addRoute('[static]\n','*','*'))[0].server,'*');
+// Filtering and logging edits must preserve unrelated text, including inline comments.
+const untouched=x;
+let f=t.setValue(x,[],'blocked_query_response','string','refused');
+f=t.setValue(f,[],'reject_ttl','int','10');
+f=t.setValue(f,['blocked_names'],'blocked_names_file','string','/etc/rules.txt');
+f=t.setValue(f,['blocked_names'],'log_format','string','ltsv');
+f=t.setValue(f,['query_log'],'file','string','/tmp/query.log');
+f=t.setValue(f,['query_log'],'format','string','tsv');
+f=t.addList(f,['query_log'],'ignored_qtypes','DNSKEY');
+f=t.setValue(f,[],'dnscrypt_ephemeral_keys','bool','true');
+f=t.addList(f,[],'edns_client_subnet','0.0.0.0/0');
+f=t.unsetValue(f,['query_log'],'file','string');
+assert.equal(t.readValue(f,['query_log'],'file','string'),null);
+assert.equal(t.readValue(f,['query_log'],'format','string'),'tsv');
+assert.deepEqual(t.getList(f,['query_log'],'ignored_qtypes'),['DNSKEY']);
+assert.deepEqual(t.getList(f,[],'edns_client_subnet'),['0.0.0.0/0']);
+assert.equal(t.readValue(f,['blocked_names'],'blocked_names_file','string'),'/etc/rules.txt');
+assert.equal(t.readValue(f,[],'dnscrypt_ephemeral_keys','bool'),'true');
+assert.deepEqual(t.getRoutes(f),t.getRoutes(untouched));
+assert.deepEqual(t.getList(f,[],'server_names'),t.getList(untouched,[],'server_names'));
+assert(f.includes('unknown = { x = 1, y = [2, 3] }'));
+assert.equal(t.unsetValue('x = "a" # comment\r\n[y]\r\nz = true\r\n',[],'x','string'),' # comment\r\n[y]\r\nz = true\r\n');
+assert.throws(()=>t.unsetValue('query_log.file = "x"',['query_log'],'file','string'));
+assert.throws(()=>t.unsetValue('[query_log]\nfile=42',['query_log'],'file','string'));
+assert.throws(()=>t.unsetValue('[query_log]\nfile="x"\nfile="y"',['query_log'],'file','string'));
+assert.equal(t.unsetValue('[query_log]\nformat="tsv"\n',['query_log'],'file','string'),'[query_log]\nformat="tsv"\n');
 // A real TOML implementation independently validates the generated documents.
 const cp=require('node:child_process');
-const validated=cp.spawnSync('python3',['-c','import sys,tomllib; d=tomllib.loads(sys.stdin.read()); assert len(d["server_names"]) == 245; assert len(d["anonymized_dns"]["routes"]) == 180; assert d["monitoring_ui"]["enabled"] is False'],{input:x,encoding:'utf8'});
+const validated=cp.spawnSync('python3',['-c','import sys,tomllib; d=tomllib.loads(sys.stdin.read()); assert len(d["server_names"]) == 245; assert len(d["anonymized_dns"]["routes"]) == 180; assert d["monitoring_ui"]["enabled"] is False; assert d["query_log"] == {"format": "tsv", "ignored_qtypes": ["DNSKEY"]}; assert d["blocked_names"]["log_format"] == "ltsv"; assert d["dnscrypt_ephemeral_keys"]'],{input:f,encoding:'utf8'});
 assert.equal(validated.status,0,validated.stderr);
 console.log('Advanced TOML tests OK: 245 resolvers, 180 routes, source/static tables, comments, CRLF and unsupported layouts.');

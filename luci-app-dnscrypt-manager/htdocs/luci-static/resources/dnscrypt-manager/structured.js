@@ -216,6 +216,14 @@ function setValue(text,path,key,type,v){
     if(e&&e.value.value===v)return text;
     return put(doc,path,key,raw);
 }
+// Remove only a supported assignment, leaving preceding and inline comments intact.
+function unsetValue(text,path,key,type){
+    var doc=parse(text),e=findEntry(doc,path,key);
+    if(!e)return text;
+    if(e.value.type!==type)unsupported();
+    if(type==='array')strings(e.value);
+    return splice(doc.text,[{start:e.start,end:e.end,value:''}]);
+}
 var routePath=['anonymized_dns'];
 function routes(doc){
     var e=findEntry(doc,routePath,'routes');
@@ -285,5 +293,5 @@ function removeTable(text,kind,key){
     return splice(text,changes);
 }
 return baseclass.extend({parse:parse,getList:getList,addList:addList,removeList:removeList,
-    readValue:readValue,setValue:setValue,getRoutes:getRoutes,addRoute:addRoute,routeChange:routeChange,
+    readValue:readValue,setValue:setValue,unsetValue:unsetValue,getRoutes:getRoutes,addRoute:addRoute,routeChange:routeChange,
     tables:tables,createTable:createTable,removeTable:removeTable});

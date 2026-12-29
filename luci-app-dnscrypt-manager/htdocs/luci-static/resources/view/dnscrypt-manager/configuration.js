@@ -44,7 +44,7 @@ return view.extend({
             draft=data.current||'', selected='visual', sending=false, writable=core.writeable(), controls=[];
         var advancedState={}, catalogData=null, catalogError='', catalogLoading=false;
         if(!writable)selected='raw';
-        function editableTab(){return ['visual','servers','sources','routes','raw'].indexOf(selected)>=0;}
+        function editableTab(){return ['visual','servers','sources','routes','filtering','privacy','raw'].indexOf(selected)>=0;}
         function active(){return sending||catalogLoading||activeStages.indexOf(job.stage)>=0;}
         function blocked(){return active()||job.stage==='recovery_required'||!writable||data.current_state!=='ok';}
         function changed(){return draft!==(data.current||'');}
@@ -154,7 +154,7 @@ return view.extend({
         }
         function paint(){
             controls=[];rawArea=null;
-            var t=[['visual',_('Visual settings')],['servers',_('DNS servers')],['sources',_('Sources')],['routes',_('Anonymization')],['raw',_('TOML editor')],['incoming',_('New package configuration')],['backups',_('Backups')]];
+            var t=[['visual',_('Visual settings')],['servers',_('DNS servers')],['sources',_('Sources')],['routes',_('Anonymization')],['filtering',_('Filtering')],['privacy',_('Privacy and logging')],['raw',_('TOML editor')],['incoming',_('New package configuration')],['backups',_('Backups')]];
             dom.content(tabs,t.map(function(x){var b=core.button(x[1],function(){selected=x[0];paint();},selected===x[0]?'cbi-button-action':'');b.disabled=x[0]==='incoming'&&data.incoming_state==='missing';return b;}));
             var c=[];
             if(selected==='backups')c=backupPanel();
@@ -166,10 +166,10 @@ return view.extend({
             }else if(data.current_state!=='ok'){
                 c.push(E('div',{class:'alert-message warning'},[data.current_state==='too_large'?_('Configuration exceeds the 64 KiB preview limit.'):_('Configuration cannot be read or does not exist.')]));
             }else if(selected==='visual')c=visual();
-            else if(['servers','sources','routes'].indexOf(selected)>=0)c=advanced.render(selected,{
+            else if(['servers','sources','routes','filtering','privacy'].indexOf(selected)>=0)c=advanced.render(selected,{
                 draft:function(){return draft;},state:advancedState,
-                change:function(fn){if(blocked())return;try{var next=fn(draft);if(new TextEncoder().encode(next).length>65536)throw new Error('size');draft=next;paint();}
-                    catch(e){core.notifyError(new Error(_('Could not edit this entry. Check the value, duplicates, size limit or use the TOML editor.')));}},
+                change:function(fn,keepPanel){if(blocked())return false;try{var next=fn(draft);if(new TextEncoder().encode(next).length>65536)throw new Error('size');draft=next;if(keepPanel)updateTools();else paint();return true;}
+                    catch(e){core.notifyError(new Error(_('Could not edit this entry. Check the value, duplicates, size limit or use the TOML editor.')));return false;}},
                 register:function(c){c.disabled=c.dcmDisabled||blocked();controls.push(c);},refreshControls:updateTools,repaint:paint,
                 catalog:function(){return catalogData;},catalogError:function(){return catalogError;},loading:function(){return catalogLoading;},loadCatalog:loadCatalog
             });
@@ -216,7 +216,7 @@ return view.extend({
                 paintStatus();updateTools();
             }).catch(function(e){job.failure=String(e.message||e);paintStatus();});
         }
-        root.appendChild(core.style());root.appendChild(core.heading(_('Configuration'),'0.3.1'));
+        root.appendChild(core.style());root.appendChild(core.heading(_('Configuration'),'0.4.0-beta.1'));
         root.appendChild(E('p',{class:'dcm-note'},[_('The configuration may contain credentials, tokens or private server addresses. Do not share it publicly.')]));
         root.appendChild(tabs);root.appendChild(status);root.appendChild(tools);root.appendChild(panel);
         paint();poll.add(refreshJob,3);return root;

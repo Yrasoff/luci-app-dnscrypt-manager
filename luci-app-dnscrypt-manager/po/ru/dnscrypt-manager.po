@@ -661,3 +661,174 @@ msgstr "SHA-256 не совпадает. Установка остановлен
 
 msgid "APK installation could not be verified. Check the installed version."
 msgstr "Не удалось подтвердить установку APK. Проверьте установленную версию."
+
+msgid "Filtering"
+msgstr "Фильтрация"
+
+msgid "Privacy and logging"
+msgstr "Приватность и журналы"
+
+msgid "Unsupported value or layout; use the TOML editor."
+msgstr "Неподдерживаемое значение или структура. Используйте редактор TOML."
+
+msgid "Enter a number within the allowed range."
+msgstr "Введите число в допустимом диапазоне."
+
+msgid "Field changes go directly into the shared draft. Clear a field or choose Unset to remove its setting. Check and apply the draft as usual."
+msgstr "Изменения полей сразу вносятся в общий черновик. Очистите поле или выберите «Не задано», чтобы убрать параметр. Проверка и применение черновика выполняются как обычно."
+
+msgid "File paths may be absolute or relative to the configuration directory. This editor neither creates nor modifies the referenced files. Allow lists can bypass blocking rules."
+msgstr "Пути к файлам могут быть абсолютными или относительными к каталогу конфигурации. Редактор не создаёт и не изменяет эти файлы. Списки разрешений могут обходить правила блокировки."
+
+msgid "Blocked query response"
+msgstr "Ответ на заблокированный запрос"
+
+msgid "Controls synthetic DNS replies for blocked requests."
+msgstr "Настройка синтетических DNS-ответов на заблокированные запросы."
+
+msgid "Response type"
+msgstr "Тип ответа"
+
+msgid "refused, hinfo, or a:<IPv4>,aaaa:<IPv6>"
+msgstr "refused, hinfo или a:<IPv4>,aaaa:<IPv6>"
+
+msgid "Blocked response TTL (s)"
+msgstr "TTL заблокированного ответа (с)"
+
+msgid "Rules file"
+msgstr "Файл правил"
+
+msgid "Log file"
+msgstr "Файл журнала"
+
+msgid "Log format"
+msgstr "Формат журнала"
+
+msgid "Blocked domains"
+msgstr "Блокируемые домены"
+
+msgid "Domain name patterns to block."
+msgstr "Шаблоны доменных имён для блокировки."
+
+msgid "Blocked IP addresses"
+msgstr "Блокируемые IP-адреса"
+
+msgid "IP address patterns to block in DNS answers."
+msgstr "Шаблоны IP-адресов для блокировки в DNS-ответах."
+
+msgid "Allowed domains"
+msgstr "Разрешённые домены"
+
+msgid "Matching domains bypass name and IP filters."
+msgstr "Домены из списка обходят фильтры имён и IP-адресов."
+
+msgid "Allowed IP addresses"
+msgstr "Разрешённые IP-адреса"
+
+msgid "Matching IP answers bypass IP filters."
+msgstr "IP-адреса из списка обходят IP-фильтры."
+
+msgid "Forwarding and cloaking"
+msgstr "Перенаправление и подмена DNS"
+
+msgid "Forwarding sends matching domains to dedicated DNS servers; cloaking supplies predefined answers. Verify that forwarding does not expose private DNS queries."
+msgstr "Перенаправление отправляет запросы для указанных доменов на отдельные DNS-серверы. Подмена возвращает заданные ответы. Убедитесь, что перенаправление не раскрывает частные DNS-запросы."
+
+msgid "Forwarding rules file"
+msgstr "Файл правил перенаправления"
+
+msgid "Cloaking rules file"
+msgstr "Файл правил подмены"
+
+msgid "Cloaking TTL (s)"
+msgstr "TTL подмены (с)"
+
+msgid "Reverse lookups for cloaked names"
+msgstr "Обратные запросы для подменённых имён"
+
+msgid "Captive portals"
+msgstr "Порталы авторизации"
+
+msgid "Optional mapping for operating system connectivity checks."
+msgstr "Необязательное сопоставление имён для проверки подключения к сети операционной системой."
+
+msgid "Captive portal map file"
+msgstr "Файл сопоставлений порталов"
+
+msgid "Transport privacy"
+msgstr "Приватность транспорта"
+
+msgid "These options may increase CPU usage or latency. They do not guarantee anonymity."
+msgstr "Эти параметры могут увеличить нагрузку на процессор или задержку. Они не гарантируют анонимность."
+
+msgid "Unique DNSCrypt key per query"
+msgstr "Уникальный ключ DNSCrypt для каждого запроса"
+
+msgid "Disable TLS session tickets"
+msgstr "Отключить билеты TLS-сессий"
+
+msgid "EDNS client subnet values are included in outgoing queries. They can reveal network information to upstream resolvers. Leave the list empty if you do not need this feature."
+msgstr "Подсети EDNS включаются в исходящие запросы и могут раскрывать данные о сети вышестоящим DNS-серверам. Оставьте список пустым, если эта функция не нужна."
+
+msgid "EDNS client subnets"
+msgstr "Подсети клиентов EDNS"
+
+msgid "Network in CIDR notation"
+msgstr "Подсеть в формате CIDR"
+
+msgid "Application logging"
+msgstr "Журнал приложения"
+
+msgid "The main application log file is not automatically rotated by DNSCrypt. On a router, persistent logs can consume flash space."
+msgstr "Основной файл журнала приложения не ротируется автоматически DNSCrypt. Постоянные журналы на роутере могут занимать место во флеш-памяти."
+
+msgid "Use system logger"
+msgstr "Использовать системный журнал"
+
+msgid "Application log file"
+msgstr "Файл журнала приложения"
+
+msgid "Keep only latest launch log"
+msgstr "Хранить журнал только последнего запуска"
+
+msgid "Maximum rotated log size (MB)"
+msgstr "Максимальный размер ротируемого журнала (МБ)"
+
+msgid "0 means unlimited."
+msgstr "0 означает отсутствие ограничения."
+
+msgid "Log retention (days)"
+msgstr "Срок хранения журналов (дней)"
+
+msgid "Maximum log backups"
+msgstr "Максимум архивов журнала"
+
+msgid "0 keeps all backups."
+msgstr "0 означает хранение всех архивов."
+
+msgid "Query logs can contain visited domains and client addresses. Leave log file paths unset when logging is not needed."
+msgstr "Журналы запросов могут содержать посещаемые домены и адреса клиентов. Не задавайте пути к журналам, если запись не нужна."
+
+msgid "Query logging"
+msgstr "Журнал DNS-запросов"
+
+msgid "Optional log of DNS queries."
+msgstr "Необязательная запись DNS-запросов."
+
+msgid "Query log file"
+msgstr "Файл журнала запросов"
+
+msgid "Query types excluded from logging"
+msgstr "Типы запросов, исключённые из журнала"
+
+msgid "DNS query type (e.g. AAAA)"
+msgstr "Тип DNS-запроса (например, AAAA)"
+
+msgid "Nonexistent domain logging"
+msgstr "Журнал несуществующих доменов"
+
+msgid "Optional log of queries for nonexistent zones."
+msgstr "Необязательная запись запросов к несуществующим зонам."
+
+msgid "Nonexistent domain log file"
+msgstr "Файл журнала несуществующих доменов"
