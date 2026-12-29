@@ -3,6 +3,20 @@
 Independent modern LuCI interface for the original [DNSCrypt Proxy](https://github.com/DNSCrypt/dnscrypt-proxy).
 First target: OpenWrt 25.12.6 (APK; architecture-independent frontend).
 
+## 0.3.1 — LuCI updates and long lists
+
+- Search and scroll through all servers and routes. Collapse source, static and route editors.
+- A successful apply stays visible for ten seconds. Opening the page hides previous successes. Errors remain visible.
+- **Services → DNSCrypt Manager → Updates** checks Stable or Beta on demand. Stable is the default.
+  Install 0.3.1 once using the SSH instructions below if upgrading from 0.3.0.
+  Save open drafts before installation. The page reloads after the rpcd restart.
+- The updater reads channels/stable.txt or channels/beta.txt from the project's channels branch over HTTPS.
+  It rechecks the selected version and SHA-256 before installation and rejects downgrades.
+  The APK is unsigned. The index and package share a GitHub trust boundary.
+  Only this LuCI package is installed, using apk --no-network. Dependencies must already be present.
+- Maintainers use X.Y.Z for Stable and X.Y.Z_betaN for a Beta APK (revision r1), with tag vX.Y.Z-beta.N
+  and version X.Y.Z-beta.N in the UI and RPC scripts. Publishing a beta leaves Latest unchanged.
+
 ## 0.3.0 — resolvers, sources and anonymization (test release)
 
 - DNS servers: search and paginated editing of `server_names` and `disabled_server_names`,

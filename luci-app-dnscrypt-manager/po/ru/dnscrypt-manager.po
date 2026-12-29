@@ -598,3 +598,66 @@ msgstr "DNS-серверы"
 
 msgid "Sources"
 msgstr "Источники"
+
+msgid "Collapse"
+msgstr "Свернуть"
+
+msgid "Updates"
+msgstr "Обновления"
+
+msgid "Update channel"
+msgstr "Канал обновлений"
+
+msgid "Stable"
+msgstr "Стабильный"
+
+msgid "Beta"
+msgstr "Бета"
+
+msgid "Check for updates"
+msgstr "Проверить обновления"
+
+msgid "Install update"
+msgstr "Установить обновление"
+
+msgid "Already installed"
+msgstr "Уже установлена"
+
+msgid "Available update"
+msgstr "Доступно обновление"
+
+msgid "Checking GitHub…"
+msgstr "Проверка GitHub…"
+
+msgid "No beta release has been published."
+msgstr "Бета-версий пока нет."
+
+msgid "Older version, downgrade disabled"
+msgstr "Версия старее установленной, понижение отключено"
+
+msgid "The unsigned APK will be verified with SHA-256. LuCI may briefly disconnect. Save any open drafts first."
+msgstr "Перед установкой неподписанного APK проверим SHA-256. LuCI может ненадолго отключиться. Сначала сохраните открытые черновики."
+
+msgid "Downloading and checking the APK…"
+msgstr "Скачивание и проверка APK…"
+
+msgid "Installed. Reloading LuCI…"
+msgstr "Установлено. Перезагрузка страницы LuCI…"
+
+msgid "Only DNSCrypt Manager is updated. Beta releases are for testing."
+msgstr "Обновляется только DNSCrypt Manager. Бета-версии предназначены для тестирования."
+
+msgid "Cannot download the update. Check internet access and GitHub availability."
+msgstr "Не удалось скачать обновление. Проверьте доступ к интернету и GitHub."
+
+msgid "Invalid update metadata."
+msgstr "Некорректные данные обновления."
+
+msgid "Release changed. Check again."
+msgstr "Версия изменилась. Повторите проверку."
+
+msgid "SHA-256 mismatch. Installation stopped."
+msgstr "SHA-256 не совпадает. Установка остановлена."
+
+msgid "APK installation could not be verified. Check the installed version."
+msgstr "Не удалось подтвердить установку APK. Проверьте установленную версию."

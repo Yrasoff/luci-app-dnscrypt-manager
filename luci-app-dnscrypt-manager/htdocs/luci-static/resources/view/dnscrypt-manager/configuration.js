@@ -72,7 +72,9 @@ return view.extend({
             if(rawArea)rawArea.readOnly=blocked()||selected!=='raw';
         }
         var rawArea=null;
+        var appliedUntil=0, hideTimer;
         function paintStatus(){
+            if(job.stage==='applied'&&!job.failure&&Date.now()>=appliedUntil){dom.content(status,[]);return;}
             var stage=job.stage||'idle', msg=job.failure||job.output||'';
             var cls=stage==='failed'||stage==='recovery_required'?'dcm-bad':stage==='applied'||stage==='saved'||stage==='checked'?'dcm-good':'';
             var c=[E('strong',{class:cls},[stageNames[stage]||stage])];
@@ -201,6 +203,12 @@ return view.extend({
             var before=job.stage;
             return core.job().then(core.checkResponse).then(function(r){
                 job=r;
+                if(r.stage==='applied'&&activeStages.indexOf(before)>=0){
+                    appliedUntil=Date.now()+10000;
+                    clearTimeout(hideTimer);
+                    hideTimer=setTimeout(function(){appliedUntil=0;paintStatus();},10000);
+                    paintStatus();
+                }
                 if(activeStages.indexOf(before)>=0&&activeStages.indexOf(r.stage)<0){
                     if(r.stage==='saved'||r.stage==='applied')return reloadAll();
                     return loadBackups().then(paint);
@@ -208,7 +216,7 @@ return view.extend({
                 paintStatus();updateTools();
             }).catch(function(e){job.failure=String(e.message||e);paintStatus();});
         }
-        root.appendChild(core.style());root.appendChild(core.heading(_('Configuration'),'0.3.0'));
+        root.appendChild(core.style());root.appendChild(core.heading(_('Configuration'),'0.3.1'));
         root.appendChild(E('p',{class:'dcm-note'},[_('The configuration may contain credentials, tokens or private server addresses. Do not share it publicly.')]));
         root.appendChild(tabs);root.appendChild(status);root.appendChild(tools);root.appendChild(panel);
         paint();poll.add(refreshJob,3);return root;

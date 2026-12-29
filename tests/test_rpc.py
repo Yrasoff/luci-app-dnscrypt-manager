@@ -65,7 +65,7 @@ case "$3" in
   printf '%s\n' '[{"name":"example","proto":"DNSCrypt"},{"name":"anon-example","proto":"DNSCrypt relay"}]'; exit 0 ;;
 -resolve)
   if grep -q BROKEN_DNS "$2"; then printf 'IPv4 addresses: -\\n'; exit 0; fi
-  printf 'IPv4 addresses: 192.0.3.0\\n'; exit 0 ;;
+  printf 'IPv4 addresses: 192.0.2.1\\n'; exit 0 ;;
 *) exit 7;;
 esac
 ''')
@@ -127,7 +127,7 @@ python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); q=sys.argv[2]; prin
         r=self.rpc('call','status')
         for k in ['running','enabled','installed','monitoring_section','config_present','apk_new','service_present']:
             self.assertTrue(r[k],k)
-        self.assertEqual(r['version'],'2.1.15');self.assertEqual(r['app_version'],'0.3.0')
+        self.assertEqual(r['version'],'2.1.15');self.assertEqual(r['app_version'],'0.3.1')
         self.incoming.unlink();self.assertFalse(self.rpc('call','status')['apk_new'])
     def test_preview_exact(self):
         r=self.rpc('call','configuration')

@@ -49,5 +49,18 @@
         "luci-app-dnscrypt-manager"
       ]
     }
+  },
+  "admin/services/dnscrypt-manager/updates": {
+    "title": "Updates",
+    "order": 40,
+    "action": {
+      "type": "view",
+      "path": "dnscrypt-manager/updates"
+    },
+    "depends": {
+      "acl": [
+        "luci-app-dnscrypt-manager"
+      ]
+    }
   }
 }

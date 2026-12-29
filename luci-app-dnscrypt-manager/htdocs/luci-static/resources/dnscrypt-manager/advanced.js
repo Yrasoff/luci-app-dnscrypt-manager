@@ -18,21 +18,19 @@ function render(tab, ctx) {
         ctx.register(i);return i;
     }
     function searchList(id,items,match,renderRow,empty){
-        var box=E('div',{class:'dcm-list'}), content=E('div'), footer=E('div',{class:'dcm-actions'}), f=state[id]||(state[id]={q:'',page:0}), PAGE=15;
-        // Search and navigation remain usable while a draft is read-only.
+        var box=E('div',{class:'dcm-list'}), content=E('div',{class:'dcm-scroll',tabindex:'0'}),
+            count=E('span',{class:'dcm-note','aria-live':'polite'}), f=state[id]||(state[id]={q:'',top:0});
         var search=E('input',{class:'cbi-input-text',type:'search',placeholder:_('Search'),'aria-label':_('Search'),value:f.q});
         function paint(){
             var q=f.q.toLowerCase(), filtered=items.filter(function(item){return !q||match(item).toLowerCase().indexOf(q)>=0;});
-            var pages=Math.max(1,Math.ceil(filtered.length/PAGE));f.page=Math.max(0,Math.min(f.page,pages-1));
-            var first=f.page*PAGE, visible=filtered.slice(first,first+PAGE);
-            dom.content(content,visible.length?visible.map(renderRow):[text(empty||_('No matching entries.'))]);
-            var prev=core.button(_('Previous'),function(){f.page--;paint();});
-            var next=core.button(_('Next'),function(){f.page++;paint();});
-            prev.disabled=f.page===0;next.disabled=f.page>=pages-1;
-            dom.content(footer,[E('span',{class:'dcm-note'},[(filtered.length?first+1:0)+'–'+(first+visible.length)+' / '+filtered.length+' · '+items.length]),prev,next]);
+            dom.content(content,filtered.length?filtered.map(renderRow):[text(empty||_('No matching entries.'))]);
+            count.textContent=filtered.length+' / '+items.length;
         }
-        search.addEventListener('input',function(){f.q=search.value;f.page=0;paint();ctx.refreshControls();});
-        box.appendChild(search);box.appendChild(content);box.appendChild(footer);paint();return box;
+        content.addEventListener('scroll',function(){if(content.isConnected)f.top=content.scrollTop;});
+        search.addEventListener('input',function(){f.q=search.value;f.top=0;content.scrollTop=0;paint();ctx.refreshControls();});
+        box.appendChild(E('div',{class:'dcm-actions'},[search,count]));box.appendChild(content);paint();
+        if(f.top)requestAnimationFrame(function(){if(content.isConnected)content.scrollTop=f.top;});
+        return box;
     }
     function addInput(label,fn,suggestions){
         var i=input(label,'');if(suggestions)i.setAttribute('list',suggestions);
@@ -144,7 +142,7 @@ function render(tab, ctx) {
                 if(resolver&&relay)edit(function(s){var next=structured.addRoute(s,resolver,relay);state.routeIndex=values.length;return next;});
             })])];
         c.push(searchList('routes',values.map(function(r,index){return {r:r,index:index};}),function(x){return x.r.server+' '+x.r.via.join(' ');},function(x){
-            var open=core.button(_('Edit'),function(){state.routeIndex=x.index;ctx.repaint();});
+            var open=core.button(id===x.index?_('Collapse'):_('Edit'),function(){state.routeIndex=id===x.index?-1:x.index;ctx.repaint();});
             return E('div',{class:'dcm-list-row'},[E('div',{class:'dcm-entry-name'},[E('strong',{},[x.r.server]),E('div',{class:'dcm-note'},[x.r.via.length+' '+_('Relays')])]),E('div',{class:'dcm-row-actions'},[open,action(_('Remove'),function(){
                 core.confirmAction(_('Remove route'),_('Remove this route from the draft?'),function(){edit(function(s){var next=structured.routeChange(s,x.index,'remove');state.routeIndex=-1;return next;});});
             })])]);
@@ -184,14 +182,14 @@ function render(tab, ctx) {
             })]))];
         c.push(searchList(kind+'Tables',names,function(x){return x;},function(x){
             return E('div',{class:'dcm-list-row'},[E('code',{class:'dcm-entry-name'},[x]),E('div',{class:'dcm-row-actions'},[
-                core.button(_('Edit'),function(){state[kind]=x;ctx.repaint();}),
+                core.button(id===x?_('Collapse'):_('Edit'),function(){state[kind]=id===x?null:x;ctx.repaint();}),
                 action(_('Remove'),function(){core.confirmAction(_('Remove table'),_('Remove this entire table and its settings from the draft? Other TOML sections and references to names are kept.'),function(){
                     edit(function(s){var next=structured.removeTable(s,kind,x);if(state[kind]===x)state[kind]=null;return next;});
                 });})
             ])]);
         }));
         if(names.indexOf(id)>=0){
-            c.push(E('div',{class:'dcm-tile'},[E('h3',{},[id])].concat(safe(function(){
+            c.push(E('div',{class:'dcm-tile'},[E('div',{class:'dcm-actions'},[E('h3',{class:'dcm-entry-name'},[id]),core.button(_('Collapse'),function(){state[kind]=null;ctx.repaint();})])].concat(safe(function(){
                 return isStatic?[scalarForm([kind,id],[['stamp','string',_('DNS stamp')]])]:[
                     text(_('Keep the trusted Minisign key. Empty URLs are suitable only for an existing signed local cache.')),
                     scalarForm([kind,id],sourceFields),

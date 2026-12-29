@@ -9,6 +9,9 @@
           "logs",
           "job",
           "backups"
+        ],
+        "dnscrypt-manager-update": [
+          "check"
         ]
       }
     },
@@ -22,6 +25,9 @@
           "restore",
           "delete_backup",
           "recover"
+        ],
+        "dnscrypt-manager-update": [
+          "install"
         ]
       }
     }

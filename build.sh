@@ -12,7 +12,7 @@ pkg="$stage/pkg"
 mkdir -p "$pkg/www" "$pkg/usr/lib/lua/luci/i18n"
 cp -R "$name/htdocs/." "$pkg/www/"
 cp -R "$name/root/." "$pkg/"
-chmod 0755 "$pkg/usr/libexec/rpcd/dnscrypt-manager" "$pkg/usr/libexec/dnscrypt-manager/worker" "$pkg/etc/init.d/dnscrypt-manager-recovery"
+chmod 0755 "$pkg/usr/libexec/rpcd/dnscrypt-manager-update" "$pkg/usr/libexec/rpcd/dnscrypt-manager" "$pkg/usr/libexec/dnscrypt-manager/worker" "$pkg/etc/init.d/dnscrypt-manager-recovery"
 if [ "$#" -ge 2 ]; then
     po2lmo=$(realpath "$2")
 else

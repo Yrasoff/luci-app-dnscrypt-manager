@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: 'Publish the tested version as the latest stable GitHub release'
+        description: 'Publish the tested version to its Stable or Beta channel'
         type: boolean
         default: false
 permissions:
@@ -22,7 +22,8 @@ jobs:
         id: version
         run: |
           version=$(sed -n 's/^PKG_VERSION:=//p' luci-app-dnscrypt-manager/Makefile)
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          version=${version/_beta/-beta.}
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]]
           if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
             echo "Tag does not match package version" >&2
             exit 1
@@ -33,6 +34,7 @@ jobs:
           python3 tests/test_rpc.py
           node tests/test_toml.js
           node tests/test_structured.js
+          python3 tests/test_updates.py
           for f in $(find luci-app-dnscrypt-manager/htdocs -name '*.js'); do node --check "$f"; done
           bash -n build.sh tools/build-po2lmo.sh tools/prepare-release.sh tests/test_package.sh
       - name: Fetch verified OpenWrt 25.12.6 ImageBuilder
@@ -56,6 +58,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          path: index-repo
       - uses: actions/download-artifact@v4
         with:
           name: luci-app-dnscrypt-manager-${{ needs.build.outputs.tag }}
@@ -76,11 +81,29 @@ jobs:
           cat > notes.md <<'NOTES'
           DNSCrypt Manager for OpenWrt 25.12 (APK, noarch).
 
-          Overview, service controls, visual TOML editing, DNS server selection and catalog, sources and static DNS stamps, anonymized DNS routes, native validation, backups, safe apply with DNS probe and rollback, English/Russian UI.
+          Scrollable searchable lists, collapsible editors, a ten-second apply notification and Stable/Beta updates from LuCI.
 
           This is a test release: live apply should be tested on a router with local terminal access. Installing the interface does not restart DNSCrypt or change its TOML. See the README for direct wget installation with SHA256 verification and known limitations.
           NOTES
           # Create a draft, upload all files, and publish only after assets are present.
           gh release create "$TAG" --target "$GITHUB_SHA" --draft --title "DNSCrypt Manager $TAG" --notes-file notes.md
           gh release upload "$TAG" luci-app-dnscrypt-manager-*.apk luci-app-dnscrypt-manager.apk luci-app-dnscrypt-manager.apk.sha256 SHA256SUMS
-          gh release edit "$TAG" --draft=false --latest
+          channel=stable
+          if [[ "$TAG" == *-beta.* ]]; then
+            channel=beta
+            gh release edit "$TAG" --draft=false --prerelease --latest=false
+          else
+            gh release edit "$TAG" --draft=false --latest
+          fi
+          cd ../index-repo
+          if git ls-remote --exit-code origin refs/heads/channels; then
+            git fetch origin refs/heads/channels:refs/remotes/origin/channels
+            git switch -c channels origin/channels
+          else
+            git switch --orphan channels
+            echo none > beta.txt
+          fi
+          { echo "${TAG#v}"; cat ../dist/SHA256SUMS; } > "$channel.txt"
+          git add -- *.txt
+          git -c user.name=github-actions -c user.email=github-actions[bot]@users.noreply.github.com commit -m "Publish $channel $TAG"
+          git push origin HEAD:refs/heads/channels

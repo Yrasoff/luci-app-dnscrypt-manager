@@ -1,0 +1,58 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+. /usr/libexec/dnscrypt-manager/common.sh
+pkg=luci-app-dnscrypt-manager
+repo=Yrasoff/luci-app-dnscrypt-manager
+current=0.3.1
+fail() { printf '{"error":"%s"}\n' "$1"; exit 0; }
+fetch() {
+    (ulimit -f "$3" && exec timeout -s KILL 12 wget -T 9 -q -O "$2" "$1") >/dev/null 2>&1 && [ -s "$2" ]
+}
+main() {
+    case "$1:$2" in
+      list:) echo '{"check":{"channel":"String"},"install":{"channel":"String","version":"String","digest":"String"}}'; exit 0 ;;
+      call:check|call:install) ;;
+      *) exit 1 ;;
+    esac
+    input=$(head -c 1024)
+    channel=$(jsonfilter -s "$input" -e '@.channel' 2>/dev/null)
+    case "$channel" in stable|beta) ;; *) fail channel ;; esac
+    if [ "$2" = install ]; then
+        take_lock || fail busy
+        [ ! -e "$PENDING" ] || fail recovery_pending
+    fi
+    dir=$(mktemp -d /tmp/dcm-update.XXXXXX) || fail storage
+    trap 'rm -rf "$dir"' EXIT
+    trap 'exit 1' INT TERM HUP
+    fetch "https://raw.githubusercontent.com/$repo/channels/$channel.txt" "$dir/index" 16 || fail download
+    version=$(head -n 1 "$dir/index")
+    if [ "$channel" = beta ] && [ "$version" = none ]; then
+        [ "$2" = check ] || fail changed
+        echo '{"status":"empty"}'; exit 0
+    fi
+    pattern='^[0-9]+\.[0-9]+\.[0-9]+'
+    if [ "$channel" = beta ]; then pattern="$pattern"'-beta\.[0-9]+'; fi
+    printf '%s\n' "$version" | grep -Eq "$pattern"'$' || fail index
+    pv=$(printf '%s' "$version" | sed 's/-beta\./_beta/')
+    asset="$pkg-$pv-r1.apk"
+    hash=$(awk -v file="$asset" '$2==file {print $1}' "$dir/index")
+    [ "${#hash}" = 64 ] && valid_hash "$hash" || fail index
+    installed=$(printf '%s' "$current" | sed 's/-beta\./_beta/')
+    case "$(apk version -t "$pv" "$installed" 2>/dev/null)" in
+        '>') status=new ;; '=') status=same ;; '<') status=older ;; *) fail index ;;
+    esac
+    if [ "$2" = check ]; then
+        printf '{"version":"%s","status":"%s","digest":"%s"}\n' "$version" "$status" "$hash"
+        exit 0
+    fi
+    [ "$status" = new ] && [ "$(jsonfilter -s "$input" -e '@.version')" = "$version" ] &&
+        [ "$(jsonfilter -s "$input" -e '@.digest')" = "$hash" ] || fail changed
+    file="$dir/$asset"
+    fetch "https://github.com/$repo/releases/download/v$version/$asset" "$file" 4096 || fail download
+    [ "$(hash_file "$file")" = "$hash" ] || fail checksum
+    umask 022
+    apk --no-network add --allow-untrusted "$file" >"$dir/result" 2>&1 || fail install
+    grep -Fxq "current=$version" /usr/libexec/rpcd/dnscrypt-manager-update || fail install
+    echo '{"status":"installed"}'
+}
+main "$@"
