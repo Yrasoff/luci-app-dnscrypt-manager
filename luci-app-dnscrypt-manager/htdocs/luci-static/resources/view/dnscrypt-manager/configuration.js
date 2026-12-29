@@ -188,7 +188,7 @@ return view.extend({
                 paintStatus();updateTools();
             }).catch(function(e){job.failure=String(e.message||e);paintStatus();});
         }
-        root.appendChild(core.style());root.appendChild(core.heading(_('Configuration'),'0.2.0'));
+        root.appendChild(core.style());root.appendChild(core.heading(_('Configuration'),'0.2.1'));
         root.appendChild(E('p',{class:'dcm-note'},[_('The configuration may contain credentials, tokens or private server addresses. Do not share it publicly.')]));
         root.appendChild(tabs);root.appendChild(status);root.appendChild(tools);root.appendChild(panel);
         paint();poll.add(refreshJob,3);return root;

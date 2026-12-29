@@ -124,7 +124,7 @@ python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("stage",""))
         r=self.rpc('call','status')
         for k in ['running','enabled','installed','monitoring_section','config_present','apk_new','service_present']:
             self.assertTrue(r[k],k)
-        self.assertEqual(r['version'],'2.1.15');self.assertEqual(r['app_version'],'0.2.0')
+        self.assertEqual(r['version'],'2.1.15');self.assertEqual(r['app_version'],'0.2.1')
         self.incoming.unlink();self.assertFalse(self.rpc('call','status')['apk_new'])
     def test_preview_exact(self):
         r=self.rpc('call','configuration')

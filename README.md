@@ -3,6 +3,11 @@
 Independent modern LuCI interface for the original [DNSCrypt Proxy](https://github.com/DNSCrypt/dnscrypt-proxy).
 First target: OpenWrt 25.12.6 (APK; architecture-independent frontend).
 
+## 0.2.1 — layout fix
+
+- Align visual setting labels, TOML keys and inputs within each grid row, even when translated labels wrap.
+- Preserve the 0.2.0 configuration editor, save/apply workflow and backups without functional changes.
+
 ## 0.2.0 — configuration editor (test release)
 
 - Larger configuration and log fields, even with themes that previously limited textarea height.
@@ -93,6 +98,11 @@ GitHub Actions builds and verifies the APK on main and version tags. On a matchi
 version tag, or an explicitly requested publish workflow run from main, it publishes
 the versioned APK, a consistent latest-release alias, its SHA256 file, and the versioned
 SHA256SUMS. Existing releases are never overwritten by the workflow.
+
+Optional browser layout regression test (requires Playwright and Chromium):
+```sh
+CHROMIUM=/path/to/chromium node tests/test_layout.js
+```
 
 ## Roadmap
 
