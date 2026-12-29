@@ -53,7 +53,8 @@ jobs:
           path: dist/
   publish:
     needs: build
-    if: github.repository == 'Yrasoff/luci-app-dnscrypt-manager' && (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == format('release: {0}', needs.build.outputs.tag)))
+    if: >-
+      github.repository == 'Yrasoff/luci-app-dnscrypt-manager' && (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == format('release: {0}', needs.build.outputs.tag)))
     runs-on: ubuntu-24.04
     permissions:
       contents: write
