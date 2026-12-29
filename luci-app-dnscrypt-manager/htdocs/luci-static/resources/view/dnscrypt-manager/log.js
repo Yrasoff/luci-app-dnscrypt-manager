@@ -5,7 +5,7 @@
 return view.extend({
     load:function(){return core.logs().then(core.checkResponse).catch(function(e){return {failure:String(e.message || e)};});},
     render:function(initial){
-        var root=E('div'), text=E('textarea',{class:'dcm-text',readonly:'readonly',wrap:'off',spellcheck:'false','aria-label':_('DNSCrypt system log')});
+        var root=E('div'), text=core.textArea(_('DNSCrypt system log'),true);
         function paint(s){text.value=s.failure || s.log || _('No DNSCrypt entries in the system log.');text.scrollTop=text.scrollHeight;}
         function refresh(){return core.logs().then(core.checkResponse).then(paint).catch(core.notifyError);}
         root.appendChild(core.style());root.appendChild(core.heading(_('DNSCrypt system log')));

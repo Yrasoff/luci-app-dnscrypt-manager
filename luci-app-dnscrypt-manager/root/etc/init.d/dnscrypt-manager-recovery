@@ -1,0 +1,7 @@
+#!/bin/sh /etc/rc.common
+# Only recovers an interrupted DNSCrypt Manager trial; never starts the DNSCrypt service.
+START=17
+start() {
+    [ -x /usr/libexec/dnscrypt-manager/worker ] || return 0
+    /usr/libexec/dnscrypt-manager/worker boot-recover
+}

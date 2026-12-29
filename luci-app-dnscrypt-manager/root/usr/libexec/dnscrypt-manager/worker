@@ -1,0 +1,104 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+# Worker inherits the exclusive flock from the RPC process; not bound to HTTP lifetime.
+. /usr/share/libubox/jshn.sh
+. /usr/libexec/dnscrypt-manager/common.sh
+
+if [ "${1:-}" = boot-recover ]; then
+    [ -f "$PENDING" ] || exit 0
+    take_lock || exit 1
+    if recover_pending boot; then logger -t dnscrypt-manager "Recovered interrupted DNSCrypt configuration trial before startup"; exit 0; fi
+    logger -t dnscrypt-manager "Unable to recover DNSCrypt configuration trial; inspect protected backup and pending marker"
+    exit 1
+fi
+
+mode="$1"; expected="$2"; candidate="$3"
+case "$mode" in check|save|apply) ;; *) exit 2;; esac
+case "$candidate" in "$DIR"/.dcm-candidate.??????) ;; *) exit 2;; esac
+[ -f "$candidate" ] && [ ! -L "$candidate" ] || exit 2
+# The lock fd must be inherited; fail closed if called separately.
+[ -e /proc/$$/fd/9 ] && flock -n 9 || exit 2
+backup=
+trial=0
+finish() {
+    local rc=$?
+    trap - EXIT HUP INT TERM
+    if [ "$trial" = 1 ]; then
+        if recover_pending live; then
+            setstate rolled_back 1 "Interrupted or failed trial; previous configuration restored and restart requested." "$backup"
+        else
+            setstate recovery_required 1 "Automatic recovery failed. Previous configuration is in the protected backup; do not overwrite external changes." "$backup"
+        fi
+    fi
+    rm -f "$candidate"
+    exit "$rc"
+}
+trap finish EXIT
+trap 'exit 1' HUP INT TERM
+fail() { setstate failed 1 "$1" "$backup"; exit 1; }
+safe_config && valid_hash "$expected" || fail "Invalid active configuration."
+[ "$(hash_file "$CONFIG")" = "$expected" ] || fail "The active configuration changed. Reload it before applying."
+[ ! -e "$PENDING" ] || fail "An interrupted trial is pending recovery."
+newhash=$(hash_file "$candidate")
+valid_hash "$newhash" || fail "Unable to hash candidate."
+
+setstate validating 0 "Checking candidate with the installed DNSCrypt Proxy..."
+validation=$(timeout -s KILL 60 "$PROG" -config "$candidate" -check -netprobe-timeout 5 2>&1)
+rc=$?
+[ "$rc" -eq 0 ] || fail "DNSCrypt rejected the candidate (or validation timed out):
+$validation"
+if [ "$mode" = check ]; then
+    setstate checked 0 "$validation"; exit 0
+fi
+[ "$newhash" != "$expected" ] || { setstate unchanged 0 "No changes."; exit 0; }
+
+# Native resolver uses the configured local listen address (including non-standard ports).
+# Require a returned address, not just a successful process exit.
+probe() {
+    local result
+    result=$(timeout -s KILL 14 "$PROG" -config "$CONFIG" -resolve example.org 2>&1) || :
+    "$SERVICE" status >/dev/null 2>&1 &&
+        printf '%s\n' "$result" | grep -Eq '^IPv4 addresses:[[:space:]]+[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+|^IPv6 addresses:[[:space:]]+[0-9a-fA-F:]+:'
+}
+if [ "$mode" = apply ]; then
+    setstate baseline 0 "Checking existing service and DNS resolution before restart..."
+    probe || fail "Existing DNS probe failed. Nothing changed. Use Save only if intentional, or resolve the existing DNS issue."
+fi
+[ "$(hash_file "$CONFIG")" = "$expected" ] || fail "The active configuration changed during validation."
+backup=$(make_backup)
+rc=$?
+[ "$rc" -eq 0 ] || fail "Could not create backup (storage error or limit of 20 reached)."
+[ "$(hash_file "$BACKUPS/$backup")" = "$expected" ] || fail "Backup does not match the original configuration."
+[ "$(hash_file "$CONFIG")" = "$expected" ] || fail "The active configuration changed before saving."
+# A persistent marker allows interrupted live trials to be recovered on boot.
+if [ "$mode" = apply ]; then
+    write_pending "$backup" "$expected" "$newhash" || fail "Cannot record rollback marker."
+    trial=1
+fi
+setstate saving 0 "Saving validated configuration..." "$backup"
+replace_config "$candidate" || fail "Atomic configuration replacement failed."
+sync
+if [ "$mode" = save ]; then
+    setstate saved 0 "Configuration saved. Service was not restarted." "$backup"
+    exit 0
+fi
+setstate restarting 0 "Restarting DNSCrypt Proxy..." "$backup"
+timeout -s KILL 15 "$SERVICE" restart >/dev/null 2>&1 || exit 1
+setstate probing 0 "Waiting for a working DNS response (up to approximately 3 minutes)..." "$backup"
+i=0
+while [ "$i" -lt 10 ]; do
+    [ "$(hash_file "$CONFIG")" = "$newhash" ] || exit 1
+    if probe; then
+        # Confirm candidate is still current, then commit the trial.
+        [ "$(hash_file "$CONFIG")" = "$newhash" ] || exit 1
+        rm -f "$PENDING" || exit 1
+        sync
+        trial=0
+        setstate applied 0 "Configuration applied and DNS resolution verified." "$backup"
+        exit 0
+    fi
+    i=$((i + 1))
+    sleep 3
+done
+# EXIT trap restores the old config and requests restart on failure.
+exit 1

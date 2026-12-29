@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""Exercise the actual RPC script with fake router service, binary and jshn.
-No real service, DNS query or filesystem configuration is changed."""
-import json, os, pathlib, subprocess, tempfile, unittest
+"""Exercise real shell logic with a fake router, service and jshn.
+Runs no real DNS requests, root operations, or configuration changes."""
+import hashlib, json, os, pathlib, subprocess, tempfile, time, unittest
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 PACKAGE=ROOT/'luci-app-dnscrypt-manager'
 SOURCE=PACKAGE/'root/usr/libexec/rpcd/dnscrypt-manager'
+COMMON=PACKAGE/'root/usr/libexec/dnscrypt-manager/common.sh'
+WORKER=PACKAGE/'root/usr/libexec/dnscrypt-manager/worker'
 
 def write_executable(path, content):
     path.write_text(content)
     path.chmod(0o755)
+def digest(b): return hashlib.sha256(b).hexdigest()
 
 class RPCTest(unittest.TestCase):
     def setUp(self):
@@ -16,24 +19,36 @@ class RPCTest(unittest.TestCase):
         self.d=pathlib.Path(self.temp.name)
         self.calllog=self.d/'calls'
         self.config=self.d/'dnscrypt-proxy.toml'
-        self.config.write_text('server_names = ["example"]\n# Secret-looking "example" \\ !\n[monitoring_ui]\nenabled = false\n')
+        self.original=b'# config\nserver_names = ["example"]\n[monitoring_ui]\nenabled = false\n\n'
+        self.config.write_bytes(self.original)
+        self.config.chmod(0o640)
         self.incoming=self.d/'dnscrypt-proxy.toml.apk-new'
         self.incoming.write_text('# new example\n')
         self.jshn=self.d/'jshn.sh'
-        self.jshn.write_text("""json_init() { printf '{}' > "$TEST_JSON"; }
+        self.jshn.write_text("""export TEST_JSON="$TEST_ROOT/json.$$" TEST_INPUT="$TEST_ROOT/input.$$"
+json_init() { printf '{}' > "$TEST_JSON"; export TEST_CONTEXT=root; }
 json_add_string() { python3 "$TEST_HELPER" string "$1" "$2"; }
 json_add_boolean() { python3 "$TEST_HELPER" boolean "$1" "$2"; }
 json_add_int() { python3 "$TEST_HELPER" integer "$1" "$2"; }
+json_add_array() { python3 "$TEST_HELPER" array "$1" ""; export TEST_CONTEXT=array; }
+json_add_object() { python3 "$TEST_HELPER" object "" ""; export TEST_CONTEXT=item; }
+json_close_object() { export TEST_CONTEXT=array; }
+json_close_array() { export TEST_CONTEXT=root; }
 json_dump() { cat "$TEST_JSON"; printf '\\n'; }
 json_load() { printf '%s' "$1" > "$TEST_INPUT"; python3 -m json.tool "$TEST_INPUT" >/dev/null 2>&1; }
-json_get_var() { action=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("action",""))' "$TEST_INPUT"); }
+json_get_var() { value=$(python3 -c 'import json,sys; print(str(json.load(open(sys.argv[1])).get(sys.argv[2],"")),end=".")' "$TEST_INPUT" "$2"); export "$1=${value%.}"; }
 """)
         helper=self.d/'helper.py'
         helper.write_text("""import json,sys,os
 p=os.environ['TEST_JSON']
 d=json.load(open(p))
 t,k,v=sys.argv[1:]
-d[k]=bool(int(v)) if t=='boolean' else int(v) if t=='integer' else v
+context=os.environ.get('TEST_CONTEXT','root')
+if t=='array':d[k]=[]
+elif t=='object':d['items'].append({})
+else:
+ target=d['items'][-1] if context=='item' else d
+ target[k]=bool(int(v)) if t=='boolean' else int(v) if t=='integer' else v
 with open(p,'w') as f: json.dump(d,f)
 """)
         self.prog=self.d/'dnscrypt-proxy'
@@ -41,8 +56,15 @@ with open(p,'w') as f: json.dump(d,f)
         write_executable(self.prog,'''#!/bin/sh
 if [ "$1" = -version ]; then echo 2.1.15; exit; fi
 printf '%s\\n' "$*" >> "$TEST_CALLS"
-printf 'Configuration OK\\n'
-exit 0
+case "$3" in
+-check)
+  if grep -q INVALID_TOML "$2"; then echo "Invalid config"; exit 1; fi
+  printf 'Configuration OK\\n'; exit 0 ;;
+-resolve)
+  if grep -q BROKEN_DNS "$2"; then printf 'IPv4 addresses: -\\n'; exit 0; fi
+  printf 'IPv4 addresses: 192.0.2.1\\n'; exit 0 ;;
+*) exit 7;;
+esac
 ''')
         write_executable(self.service,'''#!/bin/sh
 case "$1" in
@@ -56,61 +78,126 @@ echo "daemon.notice dnscrypt-proxy: startup"
 echo "unrelated syslog message"
 echo "daemon.err dnscrypt-proxy: query failed"
 ''')
+        write_executable(self.d/'jsonfilter', '''#!/bin/sh
+python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("stage",""))' "$2"
+''')
+        write_executable(self.d/'sync','#!/bin/sh\nexit 0\n')
+        write_executable(self.d/'sleep','#!/bin/sh\nexit 0\n')
+        write_executable(self.d/'logger','#!/bin/sh\nexit 0\n')
+        self.worker=self.d/'worker'
+        self.common=self.d/'common.sh'
         self.script=self.d/'rpc'
-        code=SOURCE.read_text().replace('/usr/share/libubox/jshn.sh',str(self.jshn)).replace('/usr/sbin/dnscrypt-proxy',str(self.prog)).replace('/etc/init.d/dnscrypt-proxy',str(self.service)).replace('/etc/dnscrypt-proxy2/dnscrypt-proxy.toml',str(self.config)).replace('/tmp/dnscrypt-manager-control.lock',str(self.d/'lock'))
-        write_executable(self.script,code)
-        self.env=os.environ|{'TEST_JSON':str(self.d/'json'),'TEST_INPUT':str(self.d/'input'),'TEST_HELPER':str(helper),'TEST_CALLS':str(self.calllog),'PATH':str(self.d)+':'+os.environ['PATH']}
+        code=COMMON.read_text().replace('/usr/sbin/dnscrypt-proxy',str(self.prog)).replace('/etc/init.d/dnscrypt-proxy',str(self.service)).replace('/etc/dnscrypt-proxy2/dnscrypt-proxy.toml',str(self.config)).replace('/tmp/dnscrypt-manager.lock',str(self.d/'lock')).replace('/tmp/dnscrypt-manager-job.json',str(self.d/'job.json')).replace('/usr/libexec/dnscrypt-manager/worker',str(self.worker))
+        self.common.write_text(code)
+        for src,target in [(WORKER,self.worker),(SOURCE,self.script)]:
+            code=src.read_text().replace('/usr/share/libubox/jshn.sh',str(self.jshn)).replace('/usr/libexec/dnscrypt-manager/common.sh',str(self.common))
+            write_executable(target,code)
+        self.env=os.environ|{'TEST_ROOT':str(self.d),'TEST_HELPER':str(helper),'TEST_CALLS':str(self.calllog),'PATH':str(self.d)+':'+os.environ['PATH']}
+        self.backups=self.d/'.dnscrypt-manager-backups'
     def tearDown(self):
         self.temp.cleanup()
     def rpc(self,*args,body='{}'):
         r=subprocess.run([str(self.script),*args],input=body,text=True,capture_output=True,env=self.env,timeout=25,check=True)
         return json.loads(r.stdout)
+    def job(self,mode,content,expected=None):
+        return self.rpc('call','edit',body=json.dumps({'mode':mode,'content':content,'expected':expected or digest(self.config.read_bytes())}))
+    def wait(self):
+        for _ in range(150):
+            r=self.rpc('call','job')
+            if r.get('stage') in ('checked','saved','applied','rolled_back','failed','recovery_required','unchanged'):
+                # State may be written just before lock release. Wait until lock is free.
+                for _ in range(30):
+                    if subprocess.run(['flock','-n',str(self.d/'lock'),'true'],capture_output=True).returncode==0:break
+                    time.sleep(.05)
+                return r
+            time.sleep(.1)
+        self.fail('worker did not finish')
+    def assert_original(self): self.assertEqual(self.config.read_bytes(),self.original)
     def test_list_acl(self):
         methods=self.rpc('list')
-        self.assertEqual(set(methods),{'status','configuration','logs','check','control'})
         acl=json.loads((PACKAGE/'root/usr/share/rpcd/acl.d/luci-app-dnscrypt-manager.json').read_text())['luci-app-dnscrypt-manager']
-        self.assertEqual(set(acl['read']['ubus']['dnscrypt-manager']),{'status','configuration','logs'})
-        self.assertEqual(set(acl['write']['ubus']['dnscrypt-manager']),{'check','control'})
+        read=set(acl['read']['ubus']['dnscrypt-manager']);write=set(acl['write']['ubus']['dnscrypt-manager'])
+        self.assertEqual(read,{'status','configuration','logs','backups','job'})
+        self.assertEqual(write,{'check','control','edit','restore','delete_backup','recover'})
+        self.assertEqual(set(methods),read|write)
     def test_status(self):
         r=self.rpc('call','status')
         for k in ['running','enabled','installed','monitoring_section','config_present','apk_new','service_present']:
             self.assertTrue(r[k],k)
-        self.assertEqual(r['version'],'2.1.15')
-        self.assertEqual(r['app_version'],'0.1.0')
-        self.incoming.unlink()
-        self.assertFalse(self.rpc('call','status')['apk_new'])
-    def test_preview(self):
+        self.assertEqual(r['version'],'2.1.15');self.assertEqual(r['app_version'],'0.2.0')
+        self.incoming.unlink();self.assertFalse(self.rpc('call','status')['apk_new'])
+    def test_preview_exact(self):
         r=self.rpc('call','configuration')
-        self.assertEqual(r['current'],self.config.read_text().rstrip('\n'))
-        self.assertEqual(r['incoming'],'# new example')
-        self.assertEqual(r['current_state'],'ok')
+        self.assertEqual(r['current'].encode(),self.original)
+        self.assertEqual(r['current_hash'],digest(self.original))
+        self.assertEqual(r['incoming'],'# new example\n')
         self.config.write_text('a'*65537)
-        r=self.rpc('call','configuration')
-        self.assertEqual(r['current_state'],'too_large')
-        self.assertNotIn('current',r)
+        r=self.rpc('call','configuration');self.assertEqual(r['current_state'],'too_large');self.assertNotIn('current',r)
     def test_logs(self):
         r=self.rpc('call','logs')
-        self.assertIn('query failed',r['log'])
-        self.assertNotIn('unrelated',r['log'])
-    def test_check_and_controls(self):
-        original=self.config.read_bytes()
-        r=self.rpc('call','check')
-        self.assertEqual(r['code'],0)
-        self.assertIn('-check',self.calllog.read_text())
+        self.assertIn('query failed',r['log']);self.assertNotIn('unrelated',r['log'])
+    def test_service_controls(self):
+        self.assertEqual(self.rpc('call','check')['code'],0)
         for action in ['start','stop','restart','enable','disable']:
             self.assertEqual(self.rpc('call','control',body=json.dumps({'action':action}))['code'],0)
-        self.assertEqual(original,self.config.read_bytes())
-        self.assertFalse((self.d/'lock').exists())
+        self.assert_original()
     def test_reject_arbitrary_commands_and_lock(self):
-        r=self.rpc('call','control',body=json.dumps({'action':'restart; touch BAD'}))
-        self.assertEqual(r['error'],'invalid_action')
+        self.assertEqual(self.rpc('call','control',body='{"action":"restart; touch BAD"}')['error'],'invalid_action')
         self.assertFalse(self.calllog.exists())
         self.assertEqual(self.rpc('call','control',body='invalid')['error'],'invalid_request')
-        (self.d/'lock').mkdir()
-        self.assertEqual(self.rpc('call','control',body='{"action":"restart"}')['error'],'busy')
-    def test_config_not_modified(self):
-        before=self.config.read_bytes()
-        self.rpc('call','status'); self.rpc('call','configuration'); self.rpc('call','logs')
-        self.assertEqual(before,self.config.read_bytes())
+        with open(self.d/'lock','w') as fd:
+            import fcntl;fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            self.assertEqual(self.rpc('call','control',body='{"action":"restart"}')['error'],'busy')
+    def test_conflict_and_size(self):
+        self.assertEqual(self.job('save','cache = true\n','0'*64)['error'],'conflict')
+        self.assertEqual(self.job('save','x'*65537)['error'],'size')
+        self.assert_original()
+    def test_check_candidate_and_invalid_save(self):
+        self.assertEqual(self.job('check','cache = false\n')['stage'],'queued')
+        self.assertEqual(self.wait()['stage'],'checked');self.assert_original()
+        self.job('save','INVALID_TOML\n')
+        self.assertEqual(self.wait()['stage'],'failed');self.assert_original()
+        self.assertFalse(self.backups.exists())
+    def test_save_backup_restore(self):
+        changed='cache = false\n\n'
+        self.assertEqual(self.job('save',changed)['stage'],'queued')
+        r=self.wait();self.assertEqual(r['stage'],'saved',r)
+        self.assertEqual(self.config.read_text(),changed);self.assertEqual(self.config.stat().st_mode&0o777,0o640)
+        backup=self.backups/r['backup'];self.assertEqual(backup.read_bytes(),self.original)
+        self.assertEqual(backup.stat().st_mode&0o777,0o600)
+        self.assertNotIn('restart\n',self.calllog.read_text())
+        self.assertEqual(self.rpc('call','backups')['items'][0]['name'],r['backup'])
+        self.assertEqual(self.rpc('call','restore',body=json.dumps({'mode':'save','expected':digest(changed.encode()),'name':r['backup']}))['stage'],'queued')
+        self.assertEqual(self.wait()['stage'],'saved');self.assert_original()
+        self.assertEqual(self.rpc('call','delete_backup',body='{"name":"../../etc/passwd"}')['error'],'invalid_backup')
+        self.assertTrue(self.rpc('call','delete_backup',body=json.dumps({'name':r['backup']}))['deleted'])
+    def test_apply_success(self):
+        self.job('apply','cache = true\n')
+        r=self.wait();self.assertEqual(r['stage'],'applied',r);self.assertEqual(self.config.read_text(),'cache = true\n')
+        self.assertFalse((self.backups/'pending').exists())
+        self.assertIn('restart\n',self.calllog.read_text())
+    def test_apply_failure_rollback(self):
+        self.job('apply','cache = false\n# BROKEN_DNS\n')
+        r=self.wait();self.assertEqual(r['stage'],'rolled_back',r);self.assert_original()
+        self.assertFalse((self.backups/'pending').exists())
+        self.assertEqual(self.calllog.read_text().splitlines().count('restart'),2)
+    def test_boot_recovery(self):
+        self.backups.mkdir()
+        name='backup-20261229-000000.ABC123'
+        (self.backups/name).write_bytes(self.original)
+        changed=b'cache = false\n'
+        self.config.write_bytes(changed)
+        (self.backups/'pending').write_text(name+'\n'+digest(self.original)+'\n'+digest(changed)+'\n')
+        subprocess.run([str(self.worker),'boot-recover'],env=self.env,check=True,timeout=10)
+        self.assert_original();self.assertFalse((self.backups/'pending').exists())
+        self.assertFalse(self.calllog.exists())
+    def test_boot_recovery_preserves_external_edit(self):
+        self.backups.mkdir();name='backup-20261229-000000.ABC123'
+        (self.backups/name).write_bytes(self.original)
+        other=b'cache = true\n';self.config.write_bytes(other)
+        (self.backups/'pending').write_text(name+'\n'+digest(self.original)+'\n'+digest(b'cache = false\n')+'\n')
+        r=subprocess.run([str(self.worker),'boot-recover'],env=self.env,timeout=10)
+        self.assertNotEqual(r.returncode,0);self.assertEqual(self.config.read_bytes(),other)
+        self.assertTrue((self.backups/'pending').exists())
 
 if __name__=='__main__': unittest.main(verbosity=2)

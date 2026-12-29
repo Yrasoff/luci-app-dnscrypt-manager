@@ -171,3 +171,232 @@ msgstr "Не удалось получить состояние DNSCrypt: "
 msgid "Your session has read-only access."
 msgstr "У вашей сессии доступ только для чтения."
 
+
+msgid "An unfinished apply requires recovery before further changes."
+msgstr "Незавершённое применение требует восстановления перед новыми изменениями."
+
+msgid "Applied successfully"
+msgstr "Успешно применено"
+
+msgid "Backup does not exist or is invalid."
+msgstr "Резервная копия отсутствует или некорректна."
+
+msgid "Backup:"
+msgstr "Резервная копия:"
+
+msgid "Backups"
+msgstr "Резервные копии"
+
+msgid "Block IPv6 queries"
+msgstr "Блокировать IPv6-запросы"
+
+msgid "Block undelegated names"
+msgstr "Блокировать неделегированные имена"
+
+msgid "Block unqualified names"
+msgstr "Блокировать неквалифицированные имена"
+
+msgid "Cache size"
+msgstr "Размер кэша"
+
+msgid "Candidate checked"
+msgstr "Черновик проверен"
+
+msgid "Check draft"
+msgstr "Проверить черновик"
+
+msgid "Checking DNS after restart"
+msgstr "Проверка DNS после перезапуска"
+
+msgid "Checking configuration"
+msgstr "Проверка конфигурации"
+
+msgid "Checking current DNS"
+msgstr "Проверка текущего DNS"
+
+msgid "Complex or unsupported TOML layout. Visual editing is disabled to avoid damaging the file."
+msgstr "Сложная или неподдерживаемая структура TOML. Визуальное редактирование отключено для защиты файла."
+
+msgid "Configuration is empty or exceeds the supported size of 64 KiB."
+msgstr "Конфигурация пуста или превышает ограничение 64 КиБ."
+
+msgid "Configuration was changed outside this editor. Reload it first."
+msgstr "Конфигурация изменилась вне редактора. Сначала перечитайте её."
+
+msgid "Could not write files on the router."
+msgstr "Не удалось записать файлы на роутере."
+
+msgid "DNS cache"
+msgstr "Кэш DNS"
+
+msgid "DNSCrypt will restart after validation and backup. DNS may be temporarily unavailable. The old configuration will be restored if the DNS probe fails."
+msgstr "После проверки и резервного копирования DNSCrypt перезапустится. DNS может временно стать недоступен. При неудачной проверке DNS будет восстановлена прежняя конфигурация."
+
+msgid "Delete backup"
+msgstr "Удалить копию"
+
+msgid "Discard changes"
+msgstr "Отменить изменения"
+
+msgid "Enable cache"
+msgstr "Включить кэш"
+
+msgid "Force TCP"
+msgstr "Принудительный TCP"
+
+msgid "HTTP keepalive (s)"
+msgstr "HTTP keepalive (с)"
+
+msgid "IPv4 servers"
+msgstr "IPv4-серверы"
+
+msgid "IPv6 servers"
+msgstr "IPv6-серверы"
+
+msgid "Ignore system DNS"
+msgstr "Игнорировать системный DNS"
+
+msgid "Log level (0–6)"
+msgstr "Уровень журнала (0–6)"
+
+msgid "Maximum TTL (s)"
+msgstr "Максимальный TTL (с)"
+
+msgid "Maximum clients"
+msgstr "Максимум клиентов"
+
+msgid "Minimum TTL (s)"
+msgstr "Минимальный TTL (с)"
+
+msgid "Monitoring section presence does not mean monitoring is running. Edit the configuration in the Configuration section."
+msgstr "Наличие раздела мониторинга не означает, что он запущен. Редактирование доступно в разделе «Конфигурация»."
+
+msgid "Negative maximum TTL (s)"
+msgstr "Максимальный отрицательный TTL (с)"
+
+msgid "Negative minimum TTL (s)"
+msgstr "Минимальный отрицательный TTL (с)"
+
+msgid "Network and performance"
+msgstr "Сеть и производительность"
+
+msgid "Network probe timeout (s)"
+msgstr "Таймаут проверки сети (с)"
+
+msgid "No backups yet."
+msgstr "Резервных копий пока нет."
+
+msgid "No changes"
+msgstr "Без изменений"
+
+msgid "No unsaved changes"
+msgstr "Нет несохранённых изменений"
+
+msgid "Only selected top-level scalar settings are changed. All other TOML text is preserved. Unset means DNSCrypt uses its own default. Use the TOML editor for complex parameters."
+msgstr "Меняются только выбранные простые параметры верхнего уровня. Остальной TOML сохраняется. «Не задано» означает значение DNSCrypt по умолчанию. Сложные параметры доступны в TOML-редакторе."
+
+msgid "Operation failed"
+msgstr "Ошибка операции"
+
+msgid "Permanently remove this backup?"
+msgstr "Удалить эту резервную копию без возможности восстановления?"
+
+msgid "Previous configuration restored"
+msgstr "Прежняя конфигурация восстановлена"
+
+msgid "Private backups are stored on the router before every successful save or apply. Limit: 20. Delete unwanted copies manually."
+msgstr "Защищённые копии создаются на роутере перед сохранением или применением. Лимит: 20. Удаляйте ненужные копии вручную."
+
+msgid "Probe HTTP/3"
+msgstr "Проверять HTTP/3"
+
+msgid "Protocols and server filters"
+msgstr "Протоколы и фильтры серверов"
+
+msgid "Query timeout (ms)"
+msgstr "Таймаут запроса (мс)"
+
+msgid "Queued"
+msgstr "В очереди"
+
+msgid "Ready"
+msgstr "Готово"
+
+msgid "Recover previous configuration"
+msgstr "Восстановить прежнюю конфигурацию"
+
+msgid "Recovery required"
+msgstr "Требуется восстановление"
+
+msgid "Recovery restores the pending backup if the active file still matches the trial, and requests a service restart."
+msgstr "Восстановление вернёт резервную копию, если текущий файл соответствует пробной конфигурации, и перезапустит службу."
+
+msgid "Reload configuration"
+msgstr "Перечитать конфигурацию"
+
+msgid "Reloading will discard your unsaved changes."
+msgstr "Перечитывание сбросит несохранённые изменения."
+
+msgid "Require DNSSEC"
+msgstr "Требовать DNSSEC"
+
+msgid "Require no filtering"
+msgstr "Без фильтрации"
+
+msgid "Require no logging"
+msgstr "Без журналирования запросов"
+
+msgid "Required timeout, setsid or flock command is missing."
+msgstr "Отсутствует необходимая команда timeout, setsid или flock."
+
+msgid "Restarting service"
+msgstr "Перезапуск службы"
+
+msgid "Restore and apply"
+msgstr "Восстановить и применить"
+
+msgid "Restore backup"
+msgstr "Восстановить копию"
+
+msgid "Restore without restart"
+msgstr "Восстановить без перезапуска"
+
+msgid "Save and apply safely"
+msgstr "Сохранить и безопасно применить"
+
+msgid "Save without restart"
+msgstr "Сохранить без перезапуска"
+
+msgid "Saved without restart"
+msgstr "Сохранено без перезапуска"
+
+msgid "Saving configuration"
+msgstr "Сохранение конфигурации"
+
+msgid "TOML editor"
+msgstr "Редактор TOML"
+
+msgid "The configuration may contain credentials, tokens or private server addresses. Do not share it publicly."
+msgstr "Конфигурация может содержать учётные данные, токены и частные адреса серверов. Не публикуйте её."
+
+msgid "The current file will be backed up and the selected backup validated before replacement. Unsaved editor changes will be discarded after success."
+msgstr "Перед заменой текущий файл будет скопирован, а выбранная копия проверена. Несохранённые изменения редактора будут сброшены после успеха."
+
+msgid "The file will be validated and saved with a backup. The running service will not be restarted; changes take effect after its next restart."
+msgstr "Файл будет проверен и сохранён с резервной копией. Служба не перезапустится; изменения вступят в силу при следующем запуске."
+
+msgid "This value must be edited in the TOML editor."
+msgstr "Это значение необходимо отредактировать в TOML-редакторе."
+
+msgid "Unsaved changes"
+msgstr "Есть несохранённые изменения"
+
+msgid "Unset (default)"
+msgstr "Не задано (по умолчанию)"
+
+msgid "Unsupported value"
+msgstr "Неподдерживаемое значение"
+
+msgid "Visual settings"
+msgstr "Визуальные настройки"
+

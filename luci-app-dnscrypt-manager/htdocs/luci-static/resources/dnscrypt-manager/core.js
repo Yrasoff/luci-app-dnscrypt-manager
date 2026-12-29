@@ -8,6 +8,13 @@ var configuration = rpc.declare({ object: 'dnscrypt-manager', reject: true, meth
 var logs = rpc.declare({ object: 'dnscrypt-manager', reject: true, method: 'logs' });
 var check = rpc.declare({ object: 'dnscrypt-manager', reject: true, method: 'check' });
 var control = rpc.declare({ object: 'dnscrypt-manager', reject: true, method: 'control', params: ['action'] });
+var edit = rpc.declare({ object:'dnscrypt-manager', reject:true, method:'edit', params:['mode','expected','content'] });
+var job = rpc.declare({ object:'dnscrypt-manager', reject:true, method:'job' });
+var backups = rpc.declare({ object:'dnscrypt-manager', reject:true, method:'backups' });
+var restore = rpc.declare({ object:'dnscrypt-manager', reject:true, method:'restore', params:['mode','expected','name'] });
+var deleteBackup = rpc.declare({ object:'dnscrypt-manager', reject:true, method:'delete_backup', params:['name'] });
+var recover = rpc.declare({ object:'dnscrypt-manager', reject:true, method:'recover' });
+
 
 function errorText(code) {
     return ({
@@ -16,7 +23,13 @@ function errorText(code) {
         invalid_request: _('Invalid request.'),
         invalid_action: _('Invalid service action.'),
         busy: _('Another service action is in progress. Try again later.'),
-        logread_missing: _('System log command is unavailable.')
+        logread_missing: _('System log command is unavailable.'),
+        tools_missing: _('Required timeout, setsid or flock command is missing.'),
+        recovery_pending: _('An unfinished apply requires recovery before further changes.'),
+        conflict: _('Configuration was changed outside this editor. Reload it first.'),
+        storage: _('Could not write files on the router.'),
+        size: _('Configuration is empty or exceeds the supported size of 64 KiB.'),
+        invalid_backup: _('Backup does not exist or is invalid.')
     })[code] || _('Request failed.');
 }
 function checkResponse(res) {
@@ -37,7 +50,11 @@ function style() {
         '.dcm-label{font-size:.92em;opacity:.72;margin-bottom:7px}.dcm-value{font-size:1.32em;font-weight:600;overflow-wrap:anywhere}' +
         '.dcm-good{color:#24956c}.dcm-warn{color:#c18024}.dcm-bad{color:#c84a4a}' +
         '.dcm-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}' +
-        '.dcm-text{font-family:monospace;width:100%;box-sizing:border-box;min-height:360px;resize:vertical;white-space:pre;overflow:auto}' +
+        
+        '.dcm-text{font-family:monospace;width:100%;box-sizing:border-box;min-height:clamp(360px,60vh,850px)!important;max-height:none!important;resize:vertical!important;white-space:pre;overflow:auto}' +
+        '.dcm-setting-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px 20px;margin:12px 0}' +
+        '.dcm-field{display:flex;flex-direction:column;gap:7px;min-width:0}.dcm-field input,.dcm-field select{width:100%;box-sizing:border-box}' +
+        '.dcm-status{padding:10px;border:1px solid rgba(127,127,127,.3);border-radius:8px;margin:12px 0}' +
         '.dcm-note{overflow-wrap:anywhere;opacity:.85}.dcm-path{font-family:monospace;overflow-wrap:anywhere}' +
         '.dcm-result{white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto}'
     ]);
@@ -68,6 +85,12 @@ function confirmAction(title, msg, run) {
         ])
     ]);
 }
+function textArea(label, readonly) {
+    var a=E('textarea',{class:'dcm-text',rows:28,wrap:'off',spellcheck:'false','aria-label':label,
+        style:'min-height:clamp(360px,60vh,850px)!important;max-height:none!important;resize:vertical!important;width:100%!important;box-sizing:border-box;'});
+    a.readOnly=!!readonly;return a;
+}
 return baseclass.extend({status:status, configuration:configuration, logs:logs, check:check, control:control,
+    edit:edit,job:job,backups:backups,restore:restore,deleteBackup:deleteBackup,recover:recover,textArea:textArea,
     checkResponse:checkResponse, notifyError:notifyError, writeable:writeable, style:style, heading:heading,
     tile:tile, button:button, showResult:showResult, confirmAction:confirmAction});

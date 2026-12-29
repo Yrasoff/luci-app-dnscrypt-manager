@@ -1,21 +1,9 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-only
-# All operations are restricted to the existing DNSCrypt Proxy service.
 . /usr/share/libubox/jshn.sh
+. /usr/libexec/dnscrypt-manager/common.sh
 
-PROG=/usr/sbin/dnscrypt-proxy
-SERVICE=/etc/init.d/dnscrypt-proxy
-CONFIG=/etc/dnscrypt-proxy2/dnscrypt-proxy.toml
-NEWCONFIG="$CONFIG.apk-new"
-MAX_CONFIG=65536
-MAX_LOG=32768
-export LC_ALL=C
-
-error() {
-    json_init
-    json_add_string error "$1"
-    json_dump
-}
+error() { json_init; json_add_string error "$1"; json_dump; }
 bool() {
     local key="$1"; shift
     if "$@" >/dev/null 2>&1; then json_add_boolean "$key" 1
@@ -25,29 +13,50 @@ section_present() {
     grep -Eq '^[[:space:]]*\[monitoring_ui\][[:space:]]*(#.*)?$' "$CONFIG" 2>/dev/null
 }
 read_file() {
-    local key="$1" path="$2" size
+    local key="$1" path="$2" size contents
     if [ ! -f "$path" ] || [ ! -r "$path" ]; then
-        json_add_string "${key}_state" missing
-        return
+        json_add_string "${key}_state" missing; return
     fi
     size=$(wc -c < "$path" 2>/dev/null) || { json_add_string "${key}_state" unreadable; return; }
-    if [ "$size" -gt "$MAX_CONFIG" ]; then
-        json_add_string "${key}_state" too_large
-        return
-    fi
+    if [ "$size" -gt "$MAX_CONFIG" ]; then json_add_string "${key}_state" too_large; return; fi
+    # Sentinel preserves final newlines (command substitution otherwise strips them).
+    contents=$(cat "$path" && printf .) || { json_add_string "${key}_state" unreadable; return; }
+    contents=${contents%.}
     json_add_string "${key}_state" ok
-    json_add_string "$key" "$(cat "$path")"
+    json_add_string "$key" "$contents"
+    json_add_string "${key}_hash" "$(printf '%s' "$contents" | sha256sum | awk '{print $1}')"
 }
-
+request() {
+    # Bound JSON before passing it to jshn's argv-based decoder.
+    input=$(head -c 114689)
+    [ "$(printf '%s' "$input" | wc -c)" -le 114688 ] || return 1
+    json_load "$input" >/dev/null 2>&1
+}
+start_job() {
+    local mode="$1" expected="$2" candidate="$3"
+    setstate queued 0 "Preparing DNSCrypt configuration operation..." || { rm -f "$candidate"; error storage; return; }
+    setsid "$WORKER" "$mode" "$expected" "$candidate" </dev/null >/dev/null 2>&1 &
+    json_init; json_add_string stage queued; json_dump
+}
+prepare_job() {
+    [ -x "$PROG" ] && [ -x "$WORKER" ] && safe_config || { error dependency_missing; exit 0; }
+    command -v timeout >/dev/null 2>&1 && command -v setsid >/dev/null 2>&1 && command -v flock >/dev/null 2>&1 ||
+        { error tools_missing; exit 0; }
+    take_lock || { error busy; exit 0; }
+    [ ! -e "$PENDING" ] || { error recovery_pending; exit 0; }
+    case "$mode" in check|save|apply) ;; *) error invalid_action; exit 0;; esac
+    valid_hash "$expected" && [ "$(hash_file "$CONFIG")" = "$expected" ] || { error conflict; exit 0; }
+    candidate=$(mktemp "$DIR/.dcm-candidate.XXXXXX") || { error storage; exit 0; }
+}
 case "$1" in
 list)
-    printf '%s\n' '{"status":{},"configuration":{},"logs":{},"check":{},"control":{"action":"String"}}'
+    printf '%s\n' '{"status":{},"configuration":{},"logs":{},"check":{},"control":{"action":"String"},"edit":{"mode":"String","expected":"String","content":"String"},"job":{},"backups":{},"restore":{"mode":"String","expected":"String","name":"String"},"delete_backup":{"name":"String"},"recover":{}}'
     ;;
 call)
     case "$2" in
     status)
         json_init
-        json_add_string app_version "0.1.0"
+        json_add_string app_version "0.2.0"
         bool installed test -x "$PROG"
         bool service_present test -x "$SERVICE"
         bool running "$SERVICE" status
@@ -55,57 +64,115 @@ call)
         bool config_present test -f "$CONFIG"
         bool apk_new test -f "$NEWCONFIG"
         bool monitoring_section section_present
+        bool pending_recovery test -f "$PENDING"
         json_add_string config_path "$CONFIG"
         if [ -x "$PROG" ]; then json_add_string version "$("$PROG" -version 2>/dev/null | head -n 1)"; fi
         json_dump
         ;;
     configuration)
-        json_init
-        json_add_string config_path "$CONFIG"
-        read_file current "$CONFIG"
-        read_file incoming "$NEWCONFIG"
+        json_init; json_add_string config_path "$CONFIG"
+        read_file current "$CONFIG"; read_file incoming "$NEWCONFIG"
         json_dump
         ;;
     logs)
         json_init
-        if ! command -v logread >/dev/null 2>&1; then
-            json_add_string error logread_missing
+        if ! command -v logread >/dev/null 2>&1; then json_add_string error logread_missing
         else
-            # Read only the bounded DNSCrypt-related part of OpenWrt's ring buffer.
-            lines="$(logread 2>/dev/null | grep -i 'dnscrypt-proxy' | tail -n 150 | tail -c "$MAX_LOG")"
+            lines="$(logread 2>/dev/null | grep -i 'dnscrypt-proxy\|dnscrypt-manager' | tail -n 150 | tail -c "$MAX_LOG")"
             json_add_string log "$lines"
         fi
         json_dump
         ;;
     check)
-        [ -x "$PROG" ] && [ -f "$CONFIG" ] || { error dependency_missing; exit 0; }
+        [ -x "$PROG" ] && safe_config || { error dependency_missing; exit 0; }
         command -v timeout >/dev/null 2>&1 || { error timeout_missing; exit 0; }
-        # The daemon's own validation; no edits, no service restart.
+        take_lock || { error busy; exit 0; }
         result="$(timeout -s KILL 15 "$PROG" -config "$CONFIG" -check -netprobe-timeout 5 2>&1)"
         rc=$?
-        json_init
-        json_add_int code "$rc"
-        json_add_string output "$(printf '%s' "$result" | tail -c "$MAX_LOG")"
-        json_dump
+        json_init; json_add_int code "$rc"; json_add_string output "$(printf '%s' "$result" | tail -c "$MAX_LOG")"; json_dump
         ;;
     control)
-        input=$(cat)
-        json_load "$input" >/dev/null 2>&1 || { error invalid_request; exit 0; }
+        request || { error invalid_request; exit 0; }
         json_get_var action action
         case "$action" in start|stop|restart|enable|disable) ;; *) error invalid_action; exit 0;; esac
         [ -x "$SERVICE" ] && [ -x "$PROG" ] || { error dependency_missing; exit 0; }
         command -v timeout >/dev/null 2>&1 || { error timeout_missing; exit 0; }
-        # Serialize service actions. No shell eval and no user-supplied paths.
-        lock=/tmp/dnscrypt-manager-control.lock
-        mkdir "$lock" 2>/dev/null || { error busy; exit 0; }
-        trap 'rmdir "$lock" 2>/dev/null' EXIT
-        trap 'exit 1' HUP INT TERM
+        take_lock || { error busy; exit 0; }
+        [ ! -e "$PENDING" ] || { error recovery_pending; exit 0; }
         result="$(timeout -s KILL 15 "$SERVICE" "$action" 2>&1)"
         rc=$?
+        json_init; json_add_int code "$rc"; json_add_string output "$(printf '%s' "$result" | tail -c "$MAX_LOG")"; json_dump
+        ;;
+    edit)
+        request || { error invalid_request; exit 0; }
+        json_get_var mode mode; json_get_var expected expected; json_get_var content content
+        size=$(printf '%s' "$content" | wc -c)
+        [ "$size" -gt 0 ] && [ "$size" -le "$MAX_CONFIG" ] || { error size; exit 0; }
+        prepare_job
+        if ! printf '%s' "$content" > "$candidate"; then rm -f "$candidate"; error storage; exit 0; fi
+        start_job "$mode" "$expected" "$candidate"
+        ;;
+    restore)
+        request || { error invalid_request; exit 0; }
+        json_get_var mode mode; json_get_var expected expected; json_get_var name name
+        case "$mode" in save|apply) ;; *) error invalid_action; exit 0;; esac
+        valid_backup "$name" && [ -f "$BACKUPS/$name" ] && [ ! -L "$BACKUPS/$name" ] && [ ! -L "$BACKUPS" ] ||
+            { error invalid_backup; exit 0; }
+        prepare_job
+        size=$(wc -c < "$BACKUPS/$name")
+        if [ "$size" -gt "$MAX_CONFIG" ] || ! cat "$BACKUPS/$name" > "$candidate"; then
+            rm -f "$candidate"; error size; exit 0
+        fi
+        start_job "$mode" "$expected" "$candidate"
+        ;;
+    job)
         json_init
-        json_add_int code "$rc"
-        json_add_string output "$(printf '%s' "$result" | tail -c "$MAX_LOG")"
-        json_dump
+        if [ ! -f "$STATE" ]; then
+            if [ -f "$PENDING" ]; then json_add_string stage recovery_required; else json_add_string stage idle; fi
+            json_dump; exit 0
+        fi
+        # A detached worker holds flock. Detect stale in-progress state without guessing.
+        if (take_lock) 2>/dev/null; then
+            if [ -f "$PENDING" ]; then
+                json_add_string stage recovery_required; json_add_int code 1
+                json_add_string output "An interrupted configuration trial requires recovery."; json_dump; exit 0
+            fi
+            oldstage=$(jsonfilter -i "$STATE" -e '@.stage' 2>/dev/null)
+            case "$oldstage" in queued|validating|baseline|saving|restarting|probing)
+                if [ -f "$PENDING" ]; then json_add_string stage recovery_required
+                else json_add_string stage failed; fi
+                json_add_int code 1; json_add_string output "Worker interrupted. Reload active configuration before retrying."; json_dump; exit 0 ;;
+            esac
+        fi
+        cat "$STATE"
+        ;;
+    backups)
+        json_init; json_add_array items
+        if [ -d "$BACKUPS" ] && [ ! -L "$BACKUPS" ]; then
+            for file in "$BACKUPS"/backup-*; do
+                [ -f "$file" ] && [ ! -L "$file" ] || continue
+                name=${file##*/}; valid_backup "$name" || continue
+                json_add_object ""; json_add_string name "$name"
+                json_add_int size "$(wc -c < "$file")"; json_close_object
+            done
+        fi
+        json_close_array; bool pending_recovery test -f "$PENDING"; json_dump
+        ;;
+    delete_backup)
+        request || { error invalid_request; exit 0; }
+        json_get_var name name
+        take_lock || { error busy; exit 0; }
+        [ ! -e "$PENDING" ] || { error recovery_pending; exit 0; }
+        valid_backup "$name" && [ -f "$BACKUPS/$name" ] && [ ! -L "$BACKUPS/$name" ] && [ ! -L "$BACKUPS" ] ||
+            { error invalid_backup; exit 0; }
+        rm -f "$BACKUPS/$name" || { error storage; exit 0; }
+        json_init; json_add_boolean deleted 1; json_dump
+        ;;
+    recover)
+        take_lock || { error busy; exit 0; }
+        if recover_pending live; then setstate rolled_back 0 "Previous configuration restored (if pending); service restart requested."
+        else setstate recovery_required 1 "Recovery failed; inspect backup and active configuration."; fi
+        cat "$STATE"
         ;;
     *) exit 1 ;;
     esac

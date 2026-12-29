@@ -46,7 +46,7 @@ return view.extend({
                 c.push(E('p',{},[_('Configuration file: '),E('span',{class:'dcm-path'},[s.config_path || '—'])]));
                 if(!s.config_present) c.push(E('div',{class:'alert-message warning'},[_('Configuration file is missing.')]));
                 if(s.apk_new) c.push(E('div',{class:'alert-message warning'},[_('A new configuration (.apk-new) was detected. Review it in Configuration. It has not been applied.')]));
-                c.push(E('p',{class:'dcm-note'},[_('Monitoring section presence does not mean monitoring is running. This version does not change configuration.')]));
+                c.push(E('p',{class:'dcm-note'},[_('Monitoring section presence does not mean monitoring is running. Edit the configuration in the Configuration section.')]));
                 var absent=!s.installed || !s.service_present;
                 var warn=_('This may temporarily interrupt DNS resolution for the router and connected clients. Continue?');
                 a.push(serviceButton('start',_('Start'),absent || s.running));
@@ -59,7 +59,7 @@ return view.extend({
             dom.content(content,c);dom.content(actions,a);
         }
         root.appendChild(core.style());
-        root.appendChild(core.heading('DNSCrypt Manager',initial.app_version || '0.1.0'));
+        root.appendChild(core.heading('DNSCrypt Manager',initial.app_version || '0.2.0'));
         root.appendChild(content);
         root.appendChild(E('h3',{},[_('Service management')]));
         root.appendChild(actions);

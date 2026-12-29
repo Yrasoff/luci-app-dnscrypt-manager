@@ -3,16 +3,37 @@
 Independent modern LuCI interface for the original [DNSCrypt Proxy](https://github.com/DNSCrypt/dnscrypt-proxy).
 First target: OpenWrt 25.12.6 (APK; architecture-independent frontend).
 
-## 0.1.0 — initial test version
+## 0.2.0 — configuration editor (test release)
+
+- Larger configuration and log fields, even with themes that previously limited textarea height.
+- Visual editing of supported top-level protocol/filter, network and cache scalars; unknown keys, comments
+  and complex resolver/relay tables are preserved. A separate raw TOML editor is available.
+- Native candidate validation (up to 60 seconds) before save. No change on validation error.
+- SHA256 conflict detection prevents overwriting edits made outside the app.
+- Save without restart, or safe apply with baseline DNS test, backup, service restart and DNS probe.
+  Live apply uses the daemon's configured listener via `-resolve example.org`; it checks for a real
+  A/AAAA response and running service, not every upstream or downstream DNS route. A failed initial
+  probe prevents application. After restart the worker allows around 3 minutes for a response, then
+  restores the prior file and requests a restart. Interruption recovery at boot uses a protected
+  pending marker and never replaces an unrelated external edit.
+- Persistent mode-0600 backups under `/etc/dnscrypt-proxy2/.dnscrypt-manager-backups`,
+  restore with validation or remove explicitly (maximum 20 copies).
+- Test release: the visual editor covers selected simple parameters, not all TOML keys.
+  Full-file preview/editing is limited to 64 KiB. Use the raw editor for complex settings.
+  Keep a separate backup and local SSH access for live-apply tests. Do not uninstall or upgrade
+  the app during an in-progress operation. Native validation may access resolver sources.
+  Existing files referenced by the TOML (blocklists, logs, caches) are not backed up by this app.
+
+### Base functionality
 
 - Services → DNSCrypt Manager → Overview, Configuration, System Log.
 - Service status, installed DNSCrypt version, autostart and monitoring-section detection.
 - Start, stop, restart and enable/disable autostart via the existing init script.
 - Native `-check` validation with a bounded timeout.
-- Read-only preview of active TOML and a detected `.apk-new`.
+- TOML editor and read-only preview of a detected `.apk-new`.
 - Last 150 matching system log lines (bounded), refresh and scroll controls.
 - English and Russian; theme-compatible layout.
-- No replacement of DNSCrypt init scripts, firewall, dnsmasq, Tachyon or TOML.
+- Installation does not replace DNSCrypt init scripts, firewall, dnsmasq, Tachyon settings or TOML.
 
 The monitoring section indicator only detects a section, not whether the dashboard is enabled.
 The native check can read sources and perform network initialization; it never replaces the config.
@@ -49,7 +70,7 @@ before running APK. The temporary directory is removed on exit.
 The APK is unsigned; `--allow-untrusted` applies only to this installation command.
 The checksum detects corruption or mismatches, not a compromised GitHub account or publisher.
 If either download or verification fails, the package is not installed. Do not disable TLS checks.
-Initial version 0.1.0 is a **test release**, not a production-stability guarantee.
+This is a **test release**, not a production-stability guarantee.
 
 Open LuCI → Services → DNSCrypt Manager.
 If the menu is missing, refresh the browser and re-login after RPC restarts.
@@ -61,7 +82,7 @@ apk del luci-app-dnscrypt-manager
 ```
 
 Required packages: luci-base, dnscrypt-proxy2, rpcd, jshn, coreutils-timeout.
-OpenWrt 24.10/IPK support and visual configuration editing are planned, not present in 0.1.0.
+OpenWrt 24.10/IPK support is planned. The app uses the stock BusyBox flock/setsid commands on OpenWrt 25.12.
 
 ## Build
 
@@ -75,8 +96,7 @@ SHA256SUMS. Existing releases are never overwritten by the workflow.
 
 ## Roadmap
 
-0.2.0: structured TOML editing, backups, native validation, safe apply and rollback.
-Subsequent versions: resolver selection, native monitoring API, cache, filtering, privacy settings, Stable/Beta updates.
+Next: resolver selection, source and relay management, native monitoring API, filtering, privacy settings, Stable/Beta updates.
 
 ## License
 

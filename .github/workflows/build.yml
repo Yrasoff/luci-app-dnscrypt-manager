@@ -31,6 +31,7 @@ jobs:
       - name: Static and RPC tests
         run: |
           python3 tests/test_rpc.py
+          node tests/test_toml.js
           for f in $(find luci-app-dnscrypt-manager/htdocs -name '*.js'); do node --check "$f"; done
           bash -n build.sh tools/build-po2lmo.sh tools/prepare-release.sh tests/test_package.sh
       - name: Fetch verified OpenWrt 25.12.6 ImageBuilder
@@ -74,9 +75,9 @@ jobs:
           cat > notes.md <<'NOTES'
           DNSCrypt Manager for OpenWrt 25.12 (APK, noarch).
 
-          Overview, service management, native configuration check, read-only TOML preview, .apk-new detection, system log, English/Russian UI.
+          Overview, service controls, visual TOML editing, raw-editor preview, native validation, backups, safe apply with DNS probe and rollback, larger configuration/log fields, English/Russian UI.
 
-          This is the initial test release series. Installation does not restart DNSCrypt or change its TOML. See the README for direct wget installation with SHA256 verification and known limitations.
+          This is a test release: live apply should be tested on a router with local terminal access. Installing the interface does not restart DNSCrypt or change its TOML. See the README for direct wget installation with SHA256 verification and known limitations.
           NOTES
           # Create a draft, upload all files, and publish only after assets are present.
           gh release create "$TAG" --target "$GITHUB_SHA" --draft --title "DNSCrypt Manager $TAG" --notes-file notes.md

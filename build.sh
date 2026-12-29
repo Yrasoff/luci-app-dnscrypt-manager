@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 name=luci-app-dnscrypt-manager
-ver=0.1.0-r1
+ver="$(sed -n 's/^PKG_VERSION:=//p' "$name/Makefile")-r$(sed -n 's/^PKG_RELEASE:=//p' "$name/Makefile")"
 ib=$(realpath "${1:?Usage: ./build.sh OPENWRT_IMAGEBUILDER [PO2LMO]}")
 out="$PWD/dist"
 mkdir -p "$out"
@@ -12,7 +12,7 @@ pkg="$stage/pkg"
 mkdir -p "$pkg/www" "$pkg/usr/lib/lua/luci/i18n"
 cp -R "$name/htdocs/." "$pkg/www/"
 cp -R "$name/root/." "$pkg/"
-chmod 0755 "$pkg/usr/libexec/rpcd/dnscrypt-manager"
+chmod 0755 "$pkg/usr/libexec/rpcd/dnscrypt-manager" "$pkg/usr/libexec/dnscrypt-manager/worker" "$pkg/etc/init.d/dnscrypt-manager-recovery"
 if [ "$#" -ge 2 ]; then
     po2lmo=$(realpath "$2")
 else
@@ -32,6 +32,12 @@ fi
 exit 0
 SCRIPT
 chmod 0755 "$stage/refresh"
+# Enable only the dedicated recovery hook; never start/stop DNSCrypt at installation.
+cp "$stage/refresh" "$stage/install"
+sed -i '/^exit 0$/i [ ! -x /etc/init.d/dnscrypt-manager-recovery ] || /etc/init.d/dnscrypt-manager-recovery enable >/dev/null 2>\&1' "$stage/install"
+cp "$stage/refresh" "$stage/remove"
+sed -i '/^exit 0$/i rm -f /etc/rc.d/S17dnscrypt-manager-recovery' "$stage/remove"
+chmod 0755 "$stage/install" "$stage/remove"
 export STAGING_DIR_HOST="$ib/staging_dir/host"
 bin="$STAGING_DIR_HOST/bin"
 export SOURCE_DATE_EPOCH=1798531200
@@ -44,7 +50,7 @@ find "$pkg" -exec touch -d "@$SOURCE_DATE_EPOCH" {} +
     --info "name:$name" --info "version:$ver" --info 'arch:noarch' \
     --info 'license:GPL-3.0-only' --info 'depends:luci-base dnscrypt-proxy2 rpcd jshn coreutils-timeout' \
     --info 'description:LuCI DNSCrypt Proxy manager' \
-    --script "post-install:$stage/refresh" --script "post-upgrade:$stage/refresh" --script "post-deinstall:$stage/refresh" \
+    --script "post-install:$stage/install" --script "post-upgrade:$stage/install" --script "post-deinstall:$stage/remove" \
     --files "$pkg" --output "$out/$name-$ver.apk"
 "$bin/apk" --allow-untrusted verify "$out/$name-$ver.apk"
 (cd "$out"; sha256sum "$name-$ver.apk" > SHA256SUMS)

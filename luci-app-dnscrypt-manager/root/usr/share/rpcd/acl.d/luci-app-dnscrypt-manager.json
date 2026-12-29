@@ -1,7 +1,28 @@
 {
   "luci-app-dnscrypt-manager": {
     "description": "Inspect and manage DNSCrypt Proxy",
-    "read": { "ubus": { "dnscrypt-manager": ["status", "configuration", "logs"] } },
-    "write": { "ubus": { "dnscrypt-manager": ["check", "control"] } }
+    "read": {
+      "ubus": {
+        "dnscrypt-manager": [
+          "status",
+          "configuration",
+          "logs",
+          "job",
+          "backups"
+        ]
+      }
+    },
+    "write": {
+      "ubus": {
+        "dnscrypt-manager": [
+          "check",
+          "control",
+          "edit",
+          "restore",
+          "delete_backup",
+          "recover"
+        ]
+      }
+    }
   }
 }
