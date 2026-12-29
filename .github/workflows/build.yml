@@ -4,18 +4,35 @@ on:
     branches: [main]
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish the tested version as the latest stable GitHub release'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   build:
     runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
+      - name: Determine package version
+        id: version
+        run: |
+          version=$(sed -n 's/^PKG_VERSION:=//p' luci-app-dnscrypt-manager/Makefile)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "Tag does not match package version" >&2
+            exit 1
+          fi
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
       - name: Static and RPC tests
         run: |
           python3 tests/test_rpc.py
           for f in $(find luci-app-dnscrypt-manager/htdocs -name '*.js'); do node --check "$f"; done
-          bash -n build.sh tools/build-po2lmo.sh tests/test_package.sh
+          bash -n build.sh tools/build-po2lmo.sh tools/prepare-release.sh tests/test_package.sh
       - name: Fetch verified OpenWrt 25.12.6 ImageBuilder
         run: |
           curl -fsSL --retry 3 "https://downloads.openwrt.org/releases/25.12.6/targets/rockchip/armv8/openwrt-imagebuilder-25.12.6-rockchip-armv8.Linux-x86_64.tar.zst" -o imagebuilder.tar.zst
@@ -25,7 +42,43 @@ jobs:
         run: |
           ./build.sh openwrt-imagebuilder-25.12.6-rockchip-armv8.Linux-x86_64
           bash tests/test_package.sh openwrt-imagebuilder-25.12.6-rockchip-armv8.Linux-x86_64
+          bash tools/prepare-release.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: luci-app-dnscrypt-manager-0.1.0
+          name: luci-app-dnscrypt-manager-${{ steps.version.outputs.tag }}
           path: dist/
+  publish:
+    needs: build
+    if: github.repository == 'Yrasoff/luci-app-dnscrypt-manager' && (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: luci-app-dnscrypt-manager-${{ needs.build.outputs.tag }}
+          path: dist
+      - name: Publish verified release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          cd dist
+          sha256sum -c SHA256SUMS
+          sha256sum -c luci-app-dnscrypt-manager.apk.sha256
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; refusing to overwrite." >&2
+            exit 1
+          fi
+          cat > notes.md <<'NOTES'
+          DNSCrypt Manager for OpenWrt 25.12 (APK, noarch).
+
+          Overview, service management, native configuration check, read-only TOML preview, .apk-new detection, system log, English/Russian UI.
+
+          This is the initial test release series. Installation does not restart DNSCrypt or change its TOML. See the README for direct wget installation with SHA256 verification and known limitations.
+          NOTES
+          # Create a draft, upload all files, and publish only after assets are present.
+          gh release create "$TAG" --target "$GITHUB_SHA" --draft --title "DNSCrypt Manager $TAG" --notes-file notes.md
+          gh release upload "$TAG" luci-app-dnscrypt-manager-*.apk luci-app-dnscrypt-manager.apk luci-app-dnscrypt-manager.apk.sha256 SHA256SUMS
+          gh release edit "$TAG" --draft=false --latest
