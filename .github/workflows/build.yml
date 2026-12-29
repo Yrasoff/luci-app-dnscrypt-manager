@@ -53,7 +53,7 @@ jobs:
           path: dist/
   publish:
     needs: build
-    if: github.repository == 'Yrasoff/luci-app-dnscrypt-manager' && (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'))
+    if: github.repository == 'Yrasoff/luci-app-dnscrypt-manager' && (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.head_commit.message == format('release: {0}', needs.build.outputs.tag)))
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -83,7 +83,7 @@ jobs:
 
           Filtering and forwarding/cloaking settings, transport privacy, application/query logging, and EDNS client subnet lists. All changes share the existing validated TOML draft and safe apply workflow.
 
-          This is a test release: live apply should be tested on a router with local terminal access. Installing the interface does not restart DNSCrypt or change its TOML. See the README for direct wget installation with SHA256 verification and known limitations.
+          Test live apply with local terminal access. Installing the interface does not restart DNSCrypt or change its TOML. See the README for direct wget installation with SHA256 verification and known limitations.
           NOTES
           # Create a draft, upload all files, and publish only after assets are present.
           gh release create "$TAG" --target "$GITHUB_SHA" --draft --title "DNSCrypt Manager $TAG" --notes-file notes.md

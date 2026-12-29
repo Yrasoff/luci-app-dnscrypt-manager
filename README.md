@@ -3,7 +3,7 @@
 Independent modern LuCI interface for the original [DNSCrypt Proxy](https://github.com/DNSCrypt/dnscrypt-proxy).
 First target: OpenWrt 25.12.6 (APK; architecture-independent frontend).
 
-## 0.4.0-beta.1 — filtering, privacy and logging
+## 0.4.0 — filtering, privacy and logging
 
 - **Filtering**: blocked DNS response and TTL, domain/IP block and allow list file paths and
   log formats, forwarding/cloaking file paths, cloak TTL/PTR and captive portal map.
@@ -14,8 +14,8 @@ First target: OpenWrt 25.12.6 (APK; architecture-independent frontend).
   Unsupported values/layouts are protected. Other settings and comments remain intact.
 - Only TOML settings are edited. Referenced rules/log files are not created, fetched, edited
   or backed up. DNSCrypt remains the authoritative validator before saving and safe apply.
-- Updating from 0.3.1: open Services → DNSCrypt Manager → Updates, choose Beta, check and install.
-  Stable remains 0.3.1. Beta is for testing; keep local access before applying DNS changes.
+- Updating from 0.3.1 or 0.4.0-beta.1: open Services → DNSCrypt Manager → Updates, choose Stable, check and install.
+  Keep local access before applying DNS changes. The first Beta updater was confirmed on OpenWrt 25.12.6.
   Native monitoring, rules-file editing and additional diagnostics remain future work.
 
 ## 0.3.1 — LuCI updates and long lists
@@ -146,7 +146,7 @@ Download the official OpenWrt 25.12.6 rockchip/armv8 ImageBuilder, verify its pu
 SHA256, and extract it. Run `./build.sh path/to/imagebuilder`. A pinned upstream
 LuCI po2lmo compiler is built automatically; an existing po2lmo can be passed as the second argument.
 GitHub Actions builds and verifies the APK on main and version tags. On a matching
-version tag, or an explicitly requested publish workflow run from main, it publishes
+version tag, a main-branch commit with the exact message `release: vX.Y.Z` (or `release: vX.Y.Z-beta.N`), or an explicitly requested publish workflow run from main, it publishes
 the versioned APK, a consistent latest-release alias, its SHA256 file, and the versioned
 SHA256SUMS. Existing releases are never overwritten by the workflow.
 
