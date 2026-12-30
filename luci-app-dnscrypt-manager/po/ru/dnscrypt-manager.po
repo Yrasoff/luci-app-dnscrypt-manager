@@ -1012,3 +1012,225 @@ msgstr "ч"
 
 msgid "min"
 msgstr "мин"
+
+msgid "Allow upstream DNS servers with IPv4 addresses. This does not control whether clients receive IPv4 answers."
+msgstr "Разрешает DNS-серверы с адресами IPv4. Не управляет выдачей IPv4-адресов клиентам."
+
+msgid "Allow upstream DNS servers with IPv6 addresses. Enable only if the router has working IPv6 connectivity."
+msgstr "Разрешает DNS-серверы с адресами IPv6. Включайте при наличии работающего IPv6 на роутере."
+
+msgid "Allow resolvers using the DNSCrypt protocol, including compatible anonymized routes."
+msgstr "Разрешает серверы протокола DNSCrypt, в том числе совместимые с маршрутами анонимизации."
+
+msgid "Allow DNS over HTTPS resolvers. DNS requests are encrypted inside HTTPS."
+msgstr "Разрешает DNS over HTTPS: запросы передаются в зашифрованном HTTPS-соединении."
+
+msgid "Allow Oblivious DNS over HTTPS resolvers. ODoH uses a relay to separate the client address from the DNS request."
+msgstr "Разрешает Oblivious DoH: ретранслятор отделяет адрес клиента от содержимого DNS-запроса."
+
+msgid "Automatic selection requires servers advertising DNSSEC validation. Explicit server_names bypass this filter."
+msgstr "При автоматическом выборе требует поддержку проверки DNSSEC. Явный список server_names обходит этот фильтр."
+
+msgid "Automatic selection requires servers declaring that they do not log queries. This is a declared property, not proof. Explicit server_names bypass this filter."
+msgstr "При автоматическом выборе требует заявленное отсутствие журналирования запросов. Это заявление, а не гарантия. Явный server_names обходит фильтр."
+
+msgid "Automatic selection requires servers declaring no DNS filtering. Explicit server_names bypass this filter."
+msgstr "При автоматическом выборе требует серверы без заявленной фильтрации DNS. Явный server_names обходит фильтр."
+
+msgid "Force upstream DNSCrypt traffic over TCP instead of UDP. Useful when UDP is unreliable; may increase latency."
+msgstr "Принудительно использует TCP вместо UDP для DNSCrypt. Может помочь при проблемах с UDP, но увеличить задержку."
+
+msgid "Enable HTTP/3 for compatible DoH servers using QUIC over UDP. HTTP/2 remains available when HTTP/3 cannot be used."
+msgstr "Разрешает HTTP/3 для совместимых DoH-серверов (QUIC поверх UDP). Если HTTP/3 недоступен, может использоваться HTTP/2."
+
+msgid "Try HTTP/3 even before a server advertises support for it. Requires HTTP/3 enabled and can add connection delay."
+msgstr "Пробует HTTP/3 даже до получения объявления о его поддержке сервером. Требует включённого HTTP/3 и может увеличить задержку подключения."
+
+msgid "Limit simultaneous connections handled by DNSCrypt Proxy. Higher limits can increase memory and resource usage."
+msgstr "Ограничивает число одновременно обслуживаемых соединений. Увеличение лимита может повысить расход памяти и других ресурсов."
+
+msgid "Maximum time for a DNS query in milliseconds. Too low may cause failures on slower resolvers or relay routes."
+msgstr "Таймаут DNS-запроса в миллисекундах. Слишком малое значение вызывает ошибки на медленных серверах или маршрутах через ретрансляторы."
+
+msgid "How long idle HTTP connections can be reused, in seconds. Longer reuse avoids repeated connection setup."
+msgstr "Время сохранения неактивных HTTP-соединений в секундах. Повторное использование уменьшает число новых подключений."
+
+msgid "How long to wait for network connectivity at startup, in seconds. 0 disables the probe; -1 waits indefinitely."
+msgstr "Время ожидания сети при запуске в секундах. 0 отключает проверку, -1 разрешает ждать бесконечно."
+
+msgid "Do not use the system DNS resolver for bootstrap lookups. DNSCrypt can use configured bootstrap resolvers when needed."
+msgstr "Не использует системный DNS при начальном разрешении имён. При необходимости DNSCrypt использует bootstrap_resolvers."
+
+msgid "Block AAAA queries by returning an empty answer. Does not disable IPv6 transport to the upstream resolver."
+msgstr "Блокирует запросы AAAA, возвращая пустой ответ. Не отключает IPv6-соединения с DNS-серверами."
+
+msgid "Prevent A and AAAA queries for single-label names such as printer from being sent upstream."
+msgstr "Не отправляет внешним серверам запросы A и AAAA для имён без точки, например printer."
+
+msgid "Block queries for undelegated or special-use DNS zones to avoid leaking local names upstream."
+msgstr "Блокирует запросы к неделегированным и специальным DNS-зонам, чтобы не раскрывать локальные имена внешним серверам."
+
+msgid "Minimum severity of application log messages: 0 is most verbose, 2 is notice, and 6 shows only fatal errors."
+msgstr "Минимальный уровень важности сообщений журнала: 0 — наиболее подробный, 2 — notice, 6 — только фатальные ошибки."
+
+msgid "Reuse cached DNS answers until their effective TTL expires, reducing upstream traffic and response time."
+msgstr "Повторно использует DNS-ответы до истечения их TTL, сокращая внешние запросы и время ответа."
+
+msgid "Maximum number of cached DNS entries. A larger cache may improve hit rate but uses more memory."
+msgstr "Максимальное число записей в кэше. Больший размер может повысить долю попаданий, но требует больше памяти."
+
+msgid "Minimum cache lifetime for positive answers, in seconds. Increasing it can retain outdated addresses."
+msgstr "Минимальное время хранения положительного ответа в секундах. Увеличение может задерживать получение обновлённых адресов."
+
+msgid "Maximum cache lifetime for positive answers, in seconds. Lower values force more frequent upstream queries."
+msgstr "Максимальное время хранения положительного ответа в секундах. Уменьшение повышает частоту внешних запросов."
+
+msgid "Minimum cache lifetime for negative answers such as NXDOMAIN, in seconds."
+msgstr "Минимальное время хранения отрицательных ответов (например, NXDOMAIN) в секундах."
+
+msgid "Maximum cache lifetime for negative answers, in seconds. Long values may delay visibility of newly published domains."
+msgstr "Максимальное время хранения отрицательных ответов в секундах. Большое значение может задержать обнаружение новых доменов."
+
+msgid "Explicit list of permitted resolver names. Empty means automatic selection. Explicit names bypass require_* filters but not enabled protocols, address families or exclusions."
+msgstr "Явный список DNS-серверов. Пустой — автоматический выбор. Явные имена обходят require_*, но не ограничения протоколов, семейств адресов и исключения."
+
+msgid "Exclude these named resolvers from selection, even if they are also explicitly selected."
+msgstr "Исключает указанные серверы из выбора, даже если они присутствуют в явном списке выбранных."
+
+msgid "Unique identifier of a resolver or relay catalog in the TOML sources section."
+msgstr "Уникальное имя каталога DNS-серверов или ретрансляторов в разделе sources."
+
+msgid "Alternative download URLs for the signed catalog. DNSCrypt uses the cache when suitable; empty URLs require a local signed cache."
+msgstr "Альтернативные адреса скачивания подписанного каталога. Пустой список требует локального подписанного кэша."
+
+msgid "Legacy single download URL for this catalog. Prefer the urls list for alternative addresses."
+msgstr "Устаревший одиночный URL загрузки каталога. Для альтернативных адресов предпочтителен список urls."
+
+msgid "Local file holding the downloaded signed catalog. Relative paths are resolved in the configuration directory."
+msgstr "Локальный файл загруженного подписанного каталога. Относительный путь отсчитывается от каталога конфигурации."
+
+msgid "Trusted Minisign public key used to verify the catalog signature. Use the key published by the source maintainer."
+msgstr "Доверенный открытый ключ Minisign для проверки подписи каталога. Используйте ключ, опубликованный владельцем источника."
+
+msgid "Interval between catalog refreshes, in hours. The editor accepts 24 to 168 hours."
+msgstr "Интервал обновления каталога в часах. Редактор допускает значения от 24 до 168 часов."
+
+msgid "Optional prefix added to resolver or relay names from this source, useful to avoid name collisions."
+msgstr "Необязательный префикс имён серверов и ретрансляторов этого источника, помогает избегать совпадений."
+
+msgid "Format of the source catalog. Use the value supported by DNSCrypt and documented by the source maintainer."
+msgstr "Формат каталога. Используйте значение, поддерживаемое DNSCrypt и указанное владельцем источника."
+
+msgid "Unique name for a manually defined DNS server or relay. Use this name in server lists or routes as appropriate."
+msgstr "Уникальное имя вручную заданного DNS-сервера или ретранслятора. Используется в списках серверов или маршрутах."
+
+msgid "A DNS stamp (sdns://) encodes the protocol and connection details, including verification data where applicable. Use trusted stamps."
+msgstr "DNS Stamp (sdns://) кодирует протокол и параметры подключения, включая данные проверки подлинности, если применимо. Используйте доверенные Stamp."
+
+msgid "Exclude resolvers incompatible with anonymization instead of using them directly. This may reduce the available resolver pool."
+msgstr "Исключает серверы, несовместимые с анонимизацией, вместо прямого подключения к ним. Может уменьшить число доступных серверов."
+
+msgid "Allow direct retrieval of DNSCrypt certificates when retrieval through a relay fails. This may reveal the router address to the resolver."
+msgstr "Разрешает получить сертификат DNSCrypt напрямую при неудаче через ретранслятор. Может раскрыть адрес роутера DNS-серверу."
+
+msgid "Resolver name for this anonymized route. A single * defines the default route for otherwise unmatched resolvers."
+msgstr "Имя DNS-сервера для маршрута анонимизации. Одиночная * задаёт маршрут по умолчанию для серверов без отдельного маршрута."
+
+msgid "Alternative relay names or stamps for this route, not a chain of successive hops. A single * allows automatic relay selection."
+msgstr "Альтернативные ретрансляторы (имена или Stamp), а не последовательная цепочка переходов. Одиночная * разрешает автоматический выбор."
+
+msgid "Reply returned for blocked domains or IPs: refused, hinfo, or custom IPv4/IPv6 addresses."
+msgstr "Ответ при блокировке домена или IP: refused, hinfo либо заданные IPv4/IPv6-адреса."
+
+msgid "TTL in seconds for synthetic blocked responses. Longer values can delay the effect of changes to blocking rules."
+msgstr "TTL синтетического ответа при блокировке в секундах. Большие значения могут задерживать действие изменений правил."
+
+msgid "Path to domain-name blocking patterns. Matching queries are blocked locally."
+msgstr "Путь к файлу шаблонов блокировки доменных имён. Совпадающие запросы блокируются локально."
+
+msgid "Path to IP-address blocking patterns. Matching addresses in DNS replies trigger blocking."
+msgstr "Путь к файлу шаблонов блокировки IP-адресов. Совпадение адреса в DNS-ответе вызывает блокировку."
+
+msgid "Path to allowed domain patterns. Matching names bypass local name and IP filters."
+msgstr "Путь к файлу разрешённых доменов. Совпадающие имена обходят локальные фильтры доменов и IP."
+
+msgid "Path to allowed IP patterns. Matching addresses bypass local IP blocking."
+msgstr "Путь к файлу разрешённых IP-адресов. Совпадающие адреса обходят локальную блокировку IP."
+
+msgid "Optional log file for matches in this rule list. Its contents can reveal queried domains or addresses."
+msgstr "Необязательный журнал совпадений с этим списком правил. Может содержать запрошенные домены или адреса."
+
+msgid "Format of the rule-match log: tab-separated values (TSV) or labeled tab-separated values (LTSV)."
+msgstr "Формат журнала совпадений: значения через табуляцию (TSV) или подписанные поля (LTSV)."
+
+msgid "Path to domain-specific forwarding rules. Matching requests use the specified DNS server, which may be unencrypted."
+msgstr "Путь к правилам перенаправления для отдельных доменов. Запрос отправляется заданному DNS-серверу, возможно без шифрования."
+
+msgid "Path to rules that provide predefined DNS answers for selected names instead of normal resolution."
+msgstr "Путь к правилам подмены DNS-ответов для выбранных имён вместо обычного разрешения."
+
+msgid "TTL in seconds for answers generated by cloaking rules."
+msgstr "Время жизни DNS-ответов, сформированных правилами подмены, в секундах."
+
+msgid "Generate reverse PTR answers for compatible cloaked names."
+msgstr "Формирует обратные DNS-ответы PTR для совместимых имён из правил подмены."
+
+msgid "Optional mapping for captive-portal connectivity-check domains, used to reach network login pages."
+msgstr "Необязательная карта доменов проверки доступа в сетях с captive portal (страницей входа)."
+
+msgid "Use a new DNSCrypt key pair for each query instead of a persistent client key pair. Increases CPU usage."
+msgstr "Использует новую пару ключей DNSCrypt для каждого запроса вместо постоянной клиентской пары. Повышает нагрузку на процессор."
+
+msgid "Disable TLS session tickets for DoH to reduce session linkage. New handshakes may increase latency."
+msgstr "Отключает TLS session tickets для DoH, уменьшая возможность связывания сеансов. Новые рукопожатия могут увеличить задержку."
+
+msgid "Attach configured client subnet information to outgoing DNS queries. Can assist geographic answers but reveals network information."
+msgstr "Добавляет сведения о заданной подсети в исходящие DNS-запросы. Может улучшить географический выбор ответов, но раскрывает информацию о сети."
+
+msgid "Send application log messages to the system logger. On OpenWrt these are normally visible through logread."
+msgstr "Отправляет сообщения приложения в системный журнал. В OpenWrt они обычно доступны через logread."
+
+msgid "Optional main application log file. DNSCrypt does not automatically rotate this file; persistent logs can fill flash."
+msgstr "Необязательный основной файл журнала приложения. DNSCrypt не выполняет его автоматическую ротацию, постоянный журнал может заполнить флеш-память."
+
+msgid "Truncate the application log at startup, retaining only the most recent launch."
+msgstr "Очищает основной файл журнала при запуске, сохраняя сообщения только последнего запуска."
+
+msgid "Maximum size of rotated query and rule log files in megabytes. 0 means no size limit."
+msgstr "Максимальный размер ротируемых журналов запросов и правил в МБ. 0 — без ограничения размера."
+
+msgid "Retention period for rotated log files in days."
+msgstr "Срок хранения ротируемых журналов в днях."
+
+msgid "Maximum number of rotated log backups. 0 keeps all backups."
+msgstr "Максимальное количество резервных копий ротируемых журналов. 0 сохраняет все."
+
+msgid "Optional detailed DNS query log. It may contain private domains and client addresses; omit the path to disable."
+msgstr "Необязательный подробный журнал DNS-запросов. Может содержать частные домены и адреса клиентов; не задавайте путь, чтобы отключить."
+
+msgid "Format of the query log: TSV or labeled LTSV."
+msgstr "Формат журнала запросов: TSV или LTSV с подписями полей."
+
+msgid "DNS query types excluded from the query log, for example AAAA. Does not block these queries."
+msgstr "Типы DNS-запросов, исключаемые из журнала, например AAAA. Не блокирует сами запросы."
+
+msgid "Optional log for nonexistent domains (NXDOMAIN). May contain private queried names."
+msgstr "Необязательный журнал несуществующих доменов (NXDOMAIN). Может содержать частные запрошенные имена."
+
+msgid "Format of the nonexistent domain log: TSV or labeled LTSV."
+msgstr "Формат журнала несуществующих доменов: TSV или LTSV с подписями полей."
+
+msgid "Prepare the local monitoring profile in the draft: loopback port 9085, authentication and aggregate-only privacy level 2. Activation requires safe apply."
+msgstr "Готовит локальный профиль мониторинга в черновике: порт 9085 на loopback, аутентификация и агрегированная статистика (уровень 2). Для запуска требуется безопасное применение."
+
+msgid "About parameter"
+msgstr "О параметре"
+
+msgid "Help for: "
+msgstr "Справка: "
+
+msgid "Configuration help"
+msgstr "Справка по настройкам"
+
+msgid "Hover over the information icon for a short explanation, or click it to read the description."
+msgstr "Наведите курсор на значок информации для краткой подсказки или нажмите на него для чтения описания."

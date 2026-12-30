@@ -130,7 +130,7 @@ return view.extend({
                         catch(e){input.value=current;core.notifyError(new Error(_('This value must be edited in the TOML editor.')));}
                     });
                     controls.push(input);
-                    g.push(E('label',{class:'dcm-field'},[E('strong',{},[label]),E('span',{class:'dcm-note dcm-path'},[key]),input]));
+                    g.push(core.field(key,label,input));
                 });
                 c.push(E('h3',{},[group.title]),E('div',{class:'dcm-setting-grid'},g));
             });
@@ -216,7 +216,8 @@ return view.extend({
                 paintStatus();updateTools();
             }).catch(function(e){job.failure=String(e.message||e);paintStatus();});
         }
-        root.appendChild(core.style());root.appendChild(core.heading(_('Configuration'),'0.5.0-beta.1'));
+        root.appendChild(core.style());root.appendChild(core.heading(_('Configuration'),'0.5.0'));
+        root.appendChild(E('p',{class:'dcm-note'},[_('Hover over the information icon for a short explanation, or click it to read the description.')]));
         root.appendChild(E('p',{class:'dcm-note'},[_('The configuration may contain credentials, tokens or private server addresses. Do not share it publicly.')]));
         root.appendChild(tabs);root.appendChild(status);root.appendChild(tools);root.appendChild(panel);
         paint();poll.add(refreshJob,3);return root;

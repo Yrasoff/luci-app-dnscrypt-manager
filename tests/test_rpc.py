@@ -127,7 +127,7 @@ python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); q=sys.argv[2]; prin
         r=self.rpc('call','status')
         for k in ['running','enabled','installed','monitoring_section','config_present','apk_new','service_present']:
             self.assertTrue(r[k],k)
-        self.assertEqual(r['version'],'2.1.15');self.assertEqual(r['app_version'],'0.5.0-beta.1')
+        self.assertEqual(r['version'],'2.1.15');self.assertEqual(r['app_version'],'0.5.0')
         self.incoming.unlink();self.assertFalse(self.rpc('call','status')['apk_new'])
     def test_monitoring_metrics_and_diagnostic(self):
         token=base64.b64encode(b'dnscrypt-manager:'+b'0'*32).decode()

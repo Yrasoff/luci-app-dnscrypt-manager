@@ -3,7 +3,12 @@
 Independent modern LuCI interface for the original [DNSCrypt Proxy](https://github.com/DNSCrypt/dnscrypt-proxy).
 First target: OpenWrt 25.12.6 (APK; architecture-independent frontend).
 
-## 0.5.0-beta.1 — native DNS monitoring and diagnostics
+## 0.5.0 — native DNS monitoring, diagnostics and field help
+
+- Contextual information icons explain visual configuration parameters in English and Russian.
+  Hover for a short description, or click/tap for keyboard and mobile-friendly help.
+  Includes resolver selection, anonymized routes, sources, cache, filtering, privacy, logs and monitoring.
+  Help does not change the draft; explanations follow DNSCrypt Proxy 2.1.15 semantics.
 
 - **Configuration → Monitoring setup** prepares a compatible native DNSCrypt 2.1.15 profile in
   the draft. It binds only to 127.0.0.1:9085, generates a random 128-bit Basic Auth password,
@@ -21,7 +26,7 @@ First target: OpenWrt 25.12.6 (APK; architecture-independent frontend).
 - Manual DNS diagnostics uses the daemon’s native -resolve command against the configured
   listener. It accepts DNS hostnames and reports real returned addresses, with a bounded timeout.
   It is also available with monitoring disabled. This is a DNS probe, not a test of every server.
-- Upgrade using the Beta channel. The stable channel remains 0.4.0.
+- Upgrade using the Stable channel from 0.4.0 or 0.5.0-beta.1.
 
 ## 0.4.0 — filtering, privacy and logging
 
