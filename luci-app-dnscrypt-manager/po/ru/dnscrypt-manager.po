@@ -1234,3 +1234,141 @@ msgstr "Справка по настройкам"
 
 msgid "Hover over the information icon for a short explanation, or click it to read the description."
 msgstr "Наведите курсор на значок информации для краткой подсказки или нажмите на него для чтения описания."
+
+msgid "A managed rule file is prepared. Save and safely apply the TOML draft to use it. Earlier revisions remain available to backups."
+msgstr "Версия файла правил подготовлена. Сохраните и безопасно примените черновик TOML для её использования. Предыдущие версии доступны для восстановления из резервных копий."
+
+msgid "Add rule"
+msgstr "Добавить правило"
+
+msgid "Cloaking rules"
+msgstr "Правила подмены DNS"
+
+msgid "Discard unprepared rules"
+msgstr "Отменить неподготовленные правила"
+
+msgid "Domain or pattern"
+msgstr "Домен или шаблон"
+
+msgid "Edit local DNS rule files. Preparing a revision creates a new file without changing the original, then links it in the shared TOML draft. Use Check draft and Save and apply safely to activate it."
+msgstr "Редактируйте локальные файлы правил DNS. Подготовка версии создаёт новый файл, не меняя исходный, и добавляет ссылку на него в общий черновик TOML. Для активации проверьте черновик и безопасно примените его."
+
+msgid "Existing files outside the configuration directory, links, non-text files and files over 64 KiB are not imported or modified."
+msgstr "Файлы вне каталога конфигурации, ссылки, нетекстовые файлы и файлы больше 64 КиБ не импортируются и не изменяются."
+
+msgid "Forwarding destinations may be IP addresses with optional ports, $DHCP or $BOOTSTRAP. These requests may bypass encrypted DNS."
+msgstr "Адресатами перенаправления могут быть IP-адреса с портами, $DHCP или $BOOTSTRAP. Эти запросы могут обходить зашифрованный DNS."
+
+msgid "Forwarding rules"
+msgstr "Правила перенаправления"
+
+msgid "IP address or pattern"
+msgstr "IP-адрес или шаблон"
+
+msgid "Invalid rule file response."
+msgstr "Некорректный ответ при работе с файлом правил."
+
+msgid "Invalid rule. Check the pattern, target and file size."
+msgstr "Некорректное правило. Проверьте шаблон, адресат и размер файла."
+
+msgid "Line"
+msgstr "Строка"
+
+msgid "Load rule file"
+msgstr "Загрузить файл правил"
+
+msgid "Map a name or glob pattern to one IP address or hostname per line. Multiple addresses can use repeated names."
+msgstr "Сопоставьте имя или шаблон с одним IP-адресом или именем хоста в каждой строке. Для нескольких адресов можно повторять имена."
+
+msgid "No rule file exists at this path. Add rules to create a managed revision."
+msgstr "Файл правил не задан или отсутствует. Добавьте правила для создания новой версии."
+
+msgid "Only regular .txt, .list or .rules files inside the DNSCrypt configuration directory can be imported. Symbolic links are not supported."
+msgstr "Импортируются только обычные файлы .txt, .list или .rules внутри каталога конфигурации DNSCrypt. Символические ссылки не поддерживаются."
+
+msgid "Possible rule syntax issues"
+msgstr "Возможные ошибки синтаксиса правил"
+
+msgid "Possible syntax issue"
+msgstr "Возможная ошибка синтаксиса"
+
+msgid "Prepare or discard rule edits before checking or saving."
+msgstr "Перед проверкой или сохранением подготовьте или отмените изменения правил."
+
+msgid "Prepare rule revision"
+msgstr "Подготовить версию правил"
+
+msgid "Raw text supports advanced rule syntax. Line endings may be normalized when edited."
+msgstr "Текстовый режим поддерживает расширенный синтаксис правил. При редактировании окончания строк могут нормализоваться."
+
+msgid "Reload rule file"
+msgstr "Перечитать файл правил"
+
+msgid "Remove rule"
+msgstr "Удалить правило"
+
+msgid "Remove this rule from the unprepared revision?"
+msgstr "Удалить это правило из неподготовленной версии?"
+
+msgid "Review highlighted rows or use the rule text editor."
+msgstr "Проверьте выделенные строки или воспользуйтесь текстовым редактором правил."
+
+msgid "Review the highlighted lines. This basic check is not a DNSCrypt parser. Prepare the revision anyway?"
+msgstr "Проверьте выделенные строки. Эта базовая проверка не заменяет парсер DNSCrypt. Всё равно подготовить версию?"
+
+msgid "Rule file text"
+msgstr "Текст файла правил"
+
+msgid "Rule files"
+msgstr "Файлы правил"
+
+msgid "Rule list"
+msgstr "Список правил"
+
+msgid "Rule text"
+msgstr "Текст правил"
+
+msgid "Rule type"
+msgstr "Тип правил"
+
+msgid "Rules"
+msgstr "Правила"
+
+msgid "Schedule (optional)"
+msgstr "Расписание (необязательно)"
+
+msgid "Search rules"
+msgstr "Поиск правил"
+
+msgid "Target IP or hostname"
+msgstr "Целевой IP или имя хоста"
+
+msgid "The limit of 96 managed rule revisions has been reached. No revision was overwritten."
+msgstr "Достигнут предел в 96 версий файлов правил. Ни одна версия не перезаписана."
+
+msgid "The rule file could not be read as plain text."
+msgstr "Файл правил не удалось прочитать как обычный текст."
+
+msgid "The rule file exceeds the 64 KiB editor limit. It was not changed."
+msgstr "Файл правил превышает ограничение редактора в 64 КиБ. Он не изменён."
+
+msgid "The rule path changed in the TOML draft. Discard these unprepared edits before loading another file."
+msgstr "Путь к файлу правил изменился в черновике TOML. Отмените неподготовленные изменения, прежде чем загружать другой файл."
+
+msgid "Unprepared changes to this rule file will be lost."
+msgstr "Неподготовленные изменения этого файла правил будут потеряны."
+
+msgid "Unsupported TOML layout. Set the rule file path in the TOML editor first."
+msgstr "Неподдерживаемая структура TOML. Сначала задайте путь к файлу правил в TOML-редакторе."
+
+msgid "Update rule"
+msgstr "Обновить правило"
+
+msgid "Use a name or glob pattern. An optional schedule must already exist in the TOML configuration."
+msgstr "Используйте имя или шаблон. Необязательное расписание должно существовать в конфигурации TOML."
+
+msgid "Use an IP address or a trailing-star prefix pattern. CIDR is not supported by these lists."
+msgstr "Используйте IP-адрес или шаблон префикса со звёздочкой в конце. CIDR в этих списках не поддерживается."
+
+msgid "Write access is required to manage local rule files."
+msgstr "Для управления локальными файлами правил требуется доступ на запись."

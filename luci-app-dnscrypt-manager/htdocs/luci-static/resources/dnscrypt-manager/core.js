@@ -16,6 +16,8 @@ var job = rpc.declare({ object:'dnscrypt-manager', reject:true, method:'job' });
 var backups = rpc.declare({ object:'dnscrypt-manager', reject:true, method:'backups' });
 var restore = rpc.declare({ object:'dnscrypt-manager', reject:true, method:'restore', params:['mode','expected','name'] });
 var deleteBackup = rpc.declare({ object:'dnscrypt-manager', reject:true, method:'delete_backup', params:['name'] });
+var ruleFile=rpc.declare({object:'dnscrypt-manager',reject:true,method:'rule_file',params:['kind','path','expected']});
+var ruleStage=rpc.declare({object:'dnscrypt-manager',reject:true,method:'rule_stage',params:['kind','path','expected','base_hash','content']});
 var recover = rpc.declare({ object:'dnscrypt-manager', reject:true, method:'recover' });
 
 
@@ -145,6 +147,10 @@ function errorText(code) {
         conflict: _('Configuration was changed outside this editor. Reload it first.'),
         storage: _('Could not write files on the router.'),
         size: _('Configuration is empty or exceeds the supported size of 64 KiB.'),
+        rule_path: _('Only regular .txt, .list or .rules files inside the DNSCrypt configuration directory can be imported. Symbolic links are not supported.'),
+        rule_size: _('The rule file exceeds the 64 KiB editor limit. It was not changed.'),
+        rule_text: _('The rule file could not be read as plain text.'),
+        rule_limit: _('The limit of 96 managed rule revisions has been reached. No revision was overwritten.'),
         invalid_backup: _('Backup does not exist or is invalid.')
     })[code] || _('Request failed.');
 }
@@ -209,6 +215,6 @@ function textArea(label, readonly) {
     a.readOnly=!!readonly;return a;
 }
 return baseclass.extend({status:status, configuration:configuration, catalog:catalog, metrics:metrics, diagnose:diagnose, logs:logs, check:check, control:control,
-    edit:edit,job:job,backups:backups,restore:restore,deleteBackup:deleteBackup,recover:recover,textArea:textArea,
+    ruleFile:ruleFile,ruleStage:ruleStage,edit:edit,job:job,backups:backups,restore:restore,deleteBackup:deleteBackup,recover:recover,textArea:textArea,
     checkResponse:checkResponse, notifyError:notifyError, writeable:writeable, style:style, heading:heading,
     tile:tile, button:button, helpText:helpText, helpKey:helpKey, hint:hint, field:field, hintedInput:hintedInput, hintedHeading:hintedHeading, showResult:showResult, confirmAction:confirmAction});

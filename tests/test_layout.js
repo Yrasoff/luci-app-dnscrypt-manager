@@ -36,7 +36,7 @@ const strings = Object.fromEntries([...fs.readFileSync(path.join(pkg,'po/ru/dnsc
                     const core=new Function('baseclass','rpc','ui','L','E','_',sourceCore)
                         (baseclass,{declare:()=>()=>Promise.resolve({})},{},{hasViewPermission:()=>true},E,_);
                     const toml=new Function('baseclass',sourceToml)(baseclass);
-                    const app=new Function('view','dom','poll','core','toml','E','_',sourceView)(view,dom,poll,core,toml,E,_);
+                    const app=new Function('view','dom','poll','core','toml','rules','E','_',sourceView)(view,dom,poll,core,toml,{dirty:()=>false},E,_);
                     document.body.append(app.render([{current_state:'ok',current:'cache = true\nblock_unqualified = true\nmax_clients = 250\n',incoming_state:'missing'}, {stage:'idle'}, {items:[]}]));
                 }, {sourceCore:source('dnscrypt-manager/core.js'),sourceToml:source('dnscrypt-manager/toml.js'),
                     sourceView:source('view/dnscrypt-manager/configuration.js'),translations:language==='ru'?strings:{}});

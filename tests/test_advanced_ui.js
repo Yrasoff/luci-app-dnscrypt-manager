@@ -24,7 +24,7 @@ const source=file=>fs.readFileSync(path.join(resources,file),'utf8');
             const structured=new Function('baseclass',sourceStructured)(baseclass);
             const monitor=new Function('baseclass','structured',sourceMonitor)(baseclass,structured);
             const advanced=new Function('baseclass','dom','core','structured','monitor','E','_',sourceAdvanced)(baseclass,dom,core,structured,monitor,E,_);
-            const app=new Function('view','dom','poll','core','toml','advanced','E','_',sourceView)(view,dom,poll,core,toml,advanced,E,_);
+            const app=new Function('view','dom','poll','core','toml','advanced','rules','E','_',sourceView)(view,dom,poll,core,toml,advanced,{dirty:()=>false},E,_);
             const names=Array.from({length:245},(_,i)=>'resolver-'+i);
             const routes=Array.from({length:180},(_,i)=>"{server_name='resolver-"+i+"',via=['relay-"+i+"']}");
             const config='server_names = '+JSON.stringify(names)+'\n[anonymized_dns]\nroutes = ['+routes.join(',\n')+']\n[sources.test]\nurls=["https://example.test/one"]\ncache_file="test.md"\nminisign_key="TESTKEY"\n[static.test]\nstamp="sdns://ABC"\n[query_log]\nfile="/tmp/old.log" # keep log comment\nformat="tsv"\n[blocked_ips]\nblocked_ips_file=42\n';

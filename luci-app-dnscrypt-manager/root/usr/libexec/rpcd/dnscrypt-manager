@@ -50,13 +50,13 @@ prepare_job() {
 }
 case "$1" in
 list)
-    printf '%s\n' '{"status":{},"configuration":{},"logs":{},"catalog":{},"metrics":{"auth":"String"},"diagnose":{"domain":"String"},"check":{},"control":{"action":"String"},"edit":{"mode":"String","expected":"String","content":"String"},"job":{},"backups":{},"restore":{"mode":"String","expected":"String","name":"String"},"delete_backup":{"name":"String"},"recover":{}}'
+    printf '%s\n' '{"status":{},"configuration":{},"logs":{},"catalog":{},"metrics":{"auth":"String"},"diagnose":{"domain":"String"},"check":{},"control":{"action":"String"},"edit":{"mode":"String","expected":"String","content":"String"},"job":{},"backups":{},"restore":{"mode":"String","expected":"String","name":"String"},"delete_backup":{"name":"String"},"recover":{},"rule_file":{"kind":"String","path":"String","expected":"String"},"rule_stage":{"kind":"String","path":"String","expected":"String","base_hash":"String","content":"String"}}'
     ;;
 call)
     case "$2" in
     status)
         json_init
-        json_add_string app_version "0.5.0"
+        json_add_string app_version "0.6.0-beta.1"
         bool installed test -x "$PROG"
         bool service_present test -x "$SERVICE"
         bool running "$SERVICE" status
@@ -201,6 +201,37 @@ call)
         result="$(timeout -s KILL 15 "$SERVICE" "$action" 2>&1)"
         rc=$?
         json_init; json_add_int code "$rc"; json_add_string output "$(printf '%s' "$result" | tail -c "$MAX_LOG")"; json_dump
+        ;;
+    rule_file|rule_stage)
+        request || { error invalid_request; exit 0; }
+        json_get_var kind kind
+        json_get_var path path
+        json_get_var expected expected
+        rule_kind "$kind" || { error invalid_request; exit 0; }
+        safe_config && valid_hash "$expected" || { error invalid_request; exit 0; }
+        take_lock || { error busy; exit 0; }
+        [ ! -e "$PENDING" ] || { error recovery_pending; exit 0; }
+        [ "$(hash_file "$CONFIG")" = "$expected" ] || { error conflict; exit 0; }
+        rule_snapshot "$path" || { error "$RULE_ERROR"; exit 0; }
+        if [ "$2" = rule_file ]; then
+            json_init
+            json_add_string state "$RULE_STATE"
+            json_add_string content "$RULE_CONTENT"
+            json_add_string hash "$RULE_HASH"
+            json_dump; exit 0
+        fi
+        json_get_var base_hash base_hash
+        json_get_var content content
+        [ "$RULE_HASH" = "$base_hash" ] || { error conflict; exit 0; }
+        [ "$(printf '%s' "$content" | wc -c)" -le "$MAX_RULES" ] || { error rule_size; exit 0; }
+        rule_text "$content" || { error rule_text; exit 0; }
+        # The file is not connected to the active configuration. Only the
+        # existing validated configuration transaction can activate it.
+        rule_store "$kind" "$content" || { error "$RULE_ERROR"; exit 0; }
+        json_init
+        json_add_string path "$RULE_REVISION"
+        json_add_string hash "$(printf '%s' "$content" | sha256sum | awk '{print $1}')"
+        json_dump
         ;;
     edit)
         request || { error invalid_request; exit 0; }

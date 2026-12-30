@@ -3,6 +3,34 @@
 Independent modern LuCI interface for the original [DNSCrypt Proxy](https://github.com/DNSCrypt/dnscrypt-proxy).
 First target: OpenWrt 25.12.6 (APK; architecture-independent frontend).
 
+## 0.6.0-beta.1 — local DNS rule file editor
+
+- **Configuration → Rule files** manages blocked/allowed domain names and IP addresses,
+  forwarding rules and cloaking rules. Search every rule in a single scrollable list,
+  add/edit/remove entries, or use the full-height raw text editor. Visual edits preserve
+  unrelated comments and line endings, including repeated mappings and optional schedules.
+- For an existing file, select its type and load it. For an unset path, start with an empty
+  list. **Prepare rule revision** creates a content-addressed file under the protected
+  configuration directory `dcm-rules/` and changes only the corresponding path in the
+  shared TOML draft. **Check draft** and **Save and apply safely** activate the revision.
+  Until then the installed configuration and original file remain untouched. Unprepared
+  changes must be prepared or discarded before checking/saving any TOML draft.
+- Previous revisions are never overwritten or automatically removed, so TOML backups and
+  safe-apply rollback restore the earlier rule-file references. External modifications to
+  the original files are not versioned by this app. Discarding a draft leaves its prepared
+  revision on disk; identical content for the same type reuses the same revision.
+- Import is limited to regular .txt, .list and .rules files inside the DNSCrypt configuration
+  directory (no symlinks, hard links or traversal), 64 KiB per file. Generated revisions use
+  private permissions (0600, directory 0700) for standard root-run DNSCrypt on OpenWrt.
+  Existing larger or external lists remain untouched. No automatic download of rule feeds.
+  Storage is capped at 96 revisions; this beta does not automatically garbage-collect them.
+- There is a basic syntax check for common domain/glob, IP prefix, forwarding and cloaking
+  entries. Advanced lines are preserved; confirm any advisory warnings before staging.
+  DNSCrypt -check validates TOML, but certain erroneous rules are only logged by plugins
+  during loading. A successful DNS health probe is not a test of every individual rule.
+- The Beta channel offers 0.6.0-beta.1; Stable remains 0.5.0 pending real-router verification.
+  Installation changes only the manager, not DNSCrypt settings or rule files.
+
 ## 0.5.0 — native DNS monitoring, diagnostics and field help
 
 - Contextual information icons explain visual configuration parameters in English and Russian.

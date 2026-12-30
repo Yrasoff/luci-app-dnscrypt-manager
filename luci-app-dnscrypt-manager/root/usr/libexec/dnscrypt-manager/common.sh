@@ -82,3 +82,87 @@ recover_pending() {
     rm -f "$PENDING" || return 1
     sync
 }
+
+# Rule revisions are immutable, content-addressed, and never written over a
+# user-supplied path. The TOML points to a new file only after explicit apply.
+MAX_RULES=65536
+MAX_RULE_REVISIONS=96
+RULEDIR="$DIR/dcm-rules"
+rule_kind() {
+    case "$1" in blocked_names|allowed_names|blocked_ips|allowed_ips|forwarding_rules|cloaking_rules) return 0;; *) return 1;; esac
+}
+rule_path() {
+    local relative
+    RULE_PATH=
+    [ -n "$1" ] || return 0
+    case "$1" in "$DIR/"*) relative=${1#"$DIR/"};; /*) return 1;; *) relative="$1";; esac
+    [ "${#relative}" -le 240 ] || return 1
+    printf '%s\n' "$relative" | grep -Eq '^([A-Za-z0-9][A-Za-z0-9._-]*/)*[A-Za-z0-9][A-Za-z0-9._-]*\.(txt|list|rules)$' || return 1
+    # Reject embedded newlines (grep matches lines separately).
+    [ "$(printf '%s' "$relative" | wc -l)" -eq 0 ] || return 1
+    RULE_PATH="$DIR/$relative"
+    [ "$(readlink -f "$DIR")" = "$DIR" ] &&
+        [ "$(readlink -f "${RULE_PATH%/*}")" = "${RULE_PATH%/*}" ] &&
+        [ -d "${RULE_PATH%/*}" ] && [ ! -L "$RULE_PATH" ] || return 1
+    if [ -e "$RULE_PATH" ]; then
+        [ -f "$RULE_PATH" ] && [ "$(readlink -f "$RULE_PATH")" = "$RULE_PATH" ] &&
+            [ "$(ls -ldn "$RULE_PATH" 2>/dev/null | awk 'NR==1 {print $2}')" = 1 ] || return 1
+    fi
+}
+rule_text() {
+    # Text only: allow tabs, LF, CR, printable ASCII and UTF-8 bytes.
+    [ "$(printf '%s' "$1" | tr -d '\011\012\015\040-\176\200-\377' | wc -c)" -eq 0 ]
+}
+rule_snapshot() {
+    RULE_ERROR=rule_path
+    rule_path "$1" || return 1
+    RULE_CONTENT= RULE_HASH=missing RULE_STATE=missing
+    [ -n "$RULE_PATH" ] && [ -e "$RULE_PATH" ] || return 0
+    RULE_ERROR=rule_size
+    local bytes
+    bytes=$(wc -c < "$RULE_PATH") || return 1
+    [ "$bytes" -le "$MAX_RULES" ] || return 1
+    RULE_ERROR=rule_text
+    # A sentinel preserves trailing line breaks; compare length and digest to
+    # detect binary NUL bytes or changes during read. Never read a device.
+    RULE_CONTENT=$(head -c "$((MAX_RULES + 1))" "$RULE_PATH" && printf .) || return 1
+    RULE_CONTENT=${RULE_CONTENT%.}
+    [ "$(printf '%s' "$RULE_CONTENT" | wc -c)" = "$bytes" ] && rule_text "$RULE_CONTENT" || return 1
+    RULE_HASH=$(printf '%s' "$RULE_CONTENT" | sha256sum | awk '{print $1}')
+    RULE_ERROR=conflict
+    valid_hash "$RULE_HASH" && [ "$(hash_file "$RULE_PATH")" = "$RULE_HASH" ] || return 1
+    RULE_STATE=ok
+}
+rule_store() {
+    local kind="$1" content="$2" digest destination count tmp
+    RULE_ERROR=storage
+    [ ! -L "$RULEDIR" ] && [ "$(readlink -f "$DIR")" = "$DIR" ] || return 1
+    if [ ! -e "$RULEDIR" ]; then mkdir -m 700 "$RULEDIR" || return 1; fi
+    [ -d "$RULEDIR" ] && [ "$(readlink -f "$RULEDIR")" = "$RULEDIR" ] &&
+        [ "$(ls -ldn "$RULEDIR" 2>/dev/null | awk 'NR==1 {print $1 " " $3}')" = "drwx------ $(id -u)" ] || return 1
+    digest=$(printf '%s' "$content" | sha256sum | awk '{print $1}')
+    valid_hash "$digest" || return 1
+    RULE_REVISION="dcm-rules/$kind-$digest.txt"
+    destination="$DIR/$RULE_REVISION"
+    if [ -e "$destination" ] || [ -L "$destination" ]; then
+        RULE_ERROR=conflict
+        # Identical content is reused. A collision, link or external mutation
+        # is never overwritten.
+        rule_path "$RULE_REVISION" && [ -f "$destination" ] &&
+            [ "$(hash_file "$destination")" = "$digest" ] || return 1
+        return 0
+    fi
+    RULE_ERROR=rule_limit
+    count=$(find "$RULEDIR" -maxdepth 1 -type f -name '*.txt' | wc -l)
+    [ "$count" -lt "$MAX_RULE_REVISIONS" ] || return 1
+    RULE_ERROR=storage
+    tmp=$(mktemp "$RULEDIR/.revision.XXXXXX") || return 1
+    # Publish using a hard link with exclusive destination creation, then
+    # unlink the private temporary name. This cannot replace an existing file.
+    if ! printf '%s' "$content" > "$tmp" || ! chmod 600 "$tmp" ||
+        ! ln "$tmp" "$destination"; then
+        rm -f "$tmp"; return 1
+    fi
+    rm -f "$tmp" || return 1
+    sync
+}

@@ -1,0 +1,90 @@
+'use strict';
+// Browser regression: actual LuCI view/CSS with stubbed RPC and DOM shim.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {chromium}=require('playwright');
+const root=path.join(__dirname,'../luci-app-dnscrypt-manager/htdocs/luci-static/resources');
+const source=file=>fs.readFileSync(path.join(root,file),'utf8');
+(async()=>{
+    const browser=await chromium.launch({executablePath:process.env.CHROMIUM||undefined,args:['--no-sandbox']});
+    try{
+        const page=await browser.newPage({viewport:{width:1440,height:1000}});
+        page.on('pageerror',e=>{throw e;});
+        await page.setContent('<!doctype html><meta charset="UTF-8"><style>body{font:14px Arial,sans-serif;margin:24px;color:#ddd;background:#101112}input,select,button{font:inherit;background:#202124;color:inherit;border:1px solid #444;border-radius:4px;padding:8px}button:disabled{opacity:.5}label,span,strong{line-height:20px}h3{font-size:15px}</style>');
+        await page.evaluate(({sourceCore,sourceToml,sourceStructured,sourceMonitor,sourceAdvanced,sourceModel,sourceRules,sourceView})=>{
+            const _=x=>x, E=(tag,attrs={},children=[])=>{
+                const el=document.createElement(tag);for(const [k,v] of Object.entries(attrs)){if(typeof v==='function')el.addEventListener(k,v);else el.setAttribute(k,v);}
+                el.append(...children);return el;
+            };
+            const bc={extend:x=>x},dom={content:(el,children)=>el.replaceChildren(...children)},poll={add:()=>{}};
+            const ui={showModal:(title,nodes)=>document.body.append(E('div',{id:'modal'},[E('h3',{},[title]),...nodes])),hideModal:()=>document.querySelector('#modal')?.remove(),addNotification:(_,node)=>document.body.append(node)};
+            const config='[blocked_names]\nblocked_names_file="original.txt" # keep config\n[allowed_ips]\nallowed_ips_file="allow.txt"\n';
+            const original='# original comments\n'+Array.from({length:400},(_,i)=>'tracker-'+i+'.example').join('\n')+'\n';
+            window.calls=[];const rpc={declare:opts=>(...args)=>{
+                window.calls.push({method:opts.method,args});
+                if(opts.method==='rule_file')return Promise.resolve({state:'ok',hash:'a'.repeat(64),content:original});
+                if(opts.method==='rule_stage')return Promise.resolve({path:'dcm-rules/'+args[0]+'-'+'b'.repeat(64)+'.txt',hash:'b'.repeat(64)});
+                return Promise.resolve({});
+            }};
+            const core=new Function('baseclass','rpc','ui','L','E','_',sourceCore)(bc,rpc,ui,{hasViewPermission:()=>true},E,_);
+            const toml=new Function('baseclass',sourceToml)(bc), structured=new Function('baseclass',sourceStructured)(bc);
+            const monitor=new Function('baseclass','structured',sourceMonitor)(bc,structured);
+            const advanced=new Function('baseclass','dom','core','structured','monitor','E','_',sourceAdvanced)(bc,dom,core,structured,monitor,E,_);
+            const model=new Function('baseclass','structured','_',sourceModel)(bc,structured,_);
+            const rules=new Function('baseclass','dom','core','model','E','_',sourceRules)(bc,dom,core,model,E,_);
+            const app=new Function('view','dom','poll','core','toml','advanced','rules','E','_',sourceView)(bc,dom,poll,core,toml,advanced,rules,E,_);
+            document.body.append(app.render([{current_state:'ok',current:config,current_hash:'c'.repeat(64),incoming_state:'missing'}, {stage:'idle'}, {items:[]}]));
+        },Object.fromEntries([['sourceCore','dnscrypt-manager/core.js'],['sourceToml','dnscrypt-manager/toml.js'],['sourceStructured','dnscrypt-manager/structured.js'],['sourceMonitor','dnscrypt-manager/monitor.js'],['sourceAdvanced','dnscrypt-manager/advanced.js'],['sourceModel','dnscrypt-manager/rule-model.js'],['sourceRules','dnscrypt-manager/rules.js'],['sourceView','view/dnscrypt-manager/configuration.js']].map(([k,v])=>[k,source(v)])));
+        const button=name=>page.getByRole('button',{name,exact:true});
+        await button('Rule files').click();
+        await button('Load rule file').click();
+        await page.getByRole('searchbox',{name:'Search rules'}).waitFor();
+        assert.equal(await page.locator('.dcm-list-row').count(),160);
+        const search=page.getByRole('searchbox',{name:'Search rules'});
+        await search.fill('tracker-399');
+        assert.equal(await page.locator('.dcm-list-row').count(),1);
+        await button('Edit').click();
+        await page.getByRole('textbox',{name:'Domain or pattern'}).last().fill('changed.example');
+        await button('Update rule').click();
+        assert(await button('Check draft').isDisabled());
+        assert(await button('Save and apply safely').isDisabled());
+        await button('TOML editor').click();
+        assert((await page.locator('textarea').inputValue()).includes('original.txt'));
+        assert(await button('Save and apply safely').isDisabled());
+        await button('Rule files').click();
+        await page.getByRole('searchbox',{name:'Search rules'}).fill('changed.example');
+        assert.equal(await page.locator('.dcm-list-row').count(),1);
+        await button('Rule text').click();
+        let text=await page.locator('textarea').inputValue();
+        assert(text.startsWith('# original comments'));
+        assert(text.includes('changed.example'));
+        assert(!text.includes('tracker-399.example'));
+        await page.locator('textarea').fill(text+'new.example\n');
+        assert(await button('Prepare rule revision').isEnabled());
+        await button('Prepare rule revision').click();
+        await page.getByText('A managed rule file is prepared.',{exact:false}).waitFor();
+        assert(await button('Save and apply safely').isEnabled());
+        await button('TOML editor').click();
+        const draft=await page.locator('textarea').inputValue();
+        assert(draft.includes('dcm-rules/blocked_names-'+'b'.repeat(64)+'.txt'));
+        assert(draft.includes('# keep config'));
+        const calls=await page.evaluate(()=>window.calls);
+        const staged=calls.find(x=>x.method==='rule_stage');
+        assert.equal(staged.args[1],'original.txt');assert.equal(staged.args[2],'c'.repeat(64));assert.equal(staged.args[3],'a'.repeat(64));assert(staged.args[4].includes('new.example'));
+        assert(!calls.some(x=>x.method==='edit'));
+        await button('Rule files').click();
+        await page.getByRole('combobox',{name:'Rule type'}).selectOption('cloaking_rules');
+        await button('Rule list').isDisabled();
+        await page.getByRole('textbox',{name:'Domain or pattern'}).fill('nas.home.arpa');
+        await page.getByRole('textbox',{name:'Target IP or hostname'}).fill('192.168.1.10');
+        await button('Add rule').click();
+        assert(await button('Check draft').isDisabled());
+        await page.getByRole('combobox',{name:'Rule type'}).selectOption('forwarding_rules');
+        await button('Cancel').click();
+        assert.equal(await page.getByRole('combobox',{name:'Rule type'}).inputValue(),'cloaking_rules');
+        await page.setViewportSize({width:390,height:844});
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2),false,'Mobile layout overflows');
+        await button('Discard unprepared rules').click();await button('Confirm').click();
+        assert(await button('Check draft').isEnabled());
+        console.log('Rules UI: load, full-list search, edit, draft protection, raw text, staging, type switch, mobile width OK');
+    }finally{await browser.close();}
+})().catch(err=>{console.error(err);process.exitCode=1;});

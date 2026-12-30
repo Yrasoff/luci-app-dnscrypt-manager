@@ -121,13 +121,13 @@ python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); q=sys.argv[2]; prin
         acl=json.loads((PACKAGE/'root/usr/share/rpcd/acl.d/luci-app-dnscrypt-manager.json').read_text())['luci-app-dnscrypt-manager']
         read=set(acl['read']['ubus']['dnscrypt-manager']);write=set(acl['write']['ubus']['dnscrypt-manager'])
         self.assertEqual(read,{'status','configuration','logs','backups','job','metrics'})
-        self.assertEqual(write,{'catalog','check','control','edit','restore','delete_backup','recover','diagnose'})
+        self.assertEqual(write,{'catalog','check','control','edit','restore','delete_backup','recover','diagnose','rule_file','rule_stage'})
         self.assertEqual(set(methods),read|write)
     def test_status(self):
         r=self.rpc('call','status')
         for k in ['running','enabled','installed','monitoring_section','config_present','apk_new','service_present']:
             self.assertTrue(r[k],k)
-        self.assertEqual(r['version'],'2.1.15');self.assertEqual(r['app_version'],'0.5.0')
+        self.assertEqual(r['version'],'2.1.15');self.assertEqual(r['app_version'],'0.6.0-beta.1')
         self.incoming.unlink();self.assertFalse(self.rpc('call','status')['apk_new'])
     def test_monitoring_metrics_and_diagnostic(self):
         token=base64.b64encode(b'dnscrypt-manager:'+b'0'*32).decode()
@@ -230,6 +230,79 @@ cat "$TEST_ROOT/metrics.json"
         r=self.wait();self.assertEqual(r['stage'],'rolled_back',r);self.assert_original()
         self.assertFalse((self.backups/'pending').exists())
         self.assertEqual(self.calllog.read_text().splitlines().count('restart'),2)
+    def rule(self, method, kind="blocked_names", path="", **extra):
+        data={"kind":kind,"path":path,"expected":digest(self.config.read_bytes())}|extra
+        return self.rpc("call",method,body=json.dumps(data,ensure_ascii=False))
+    def test_rule_paths_and_exact_read(self):
+        old=self.d/"rules.txt"; old.write_bytes(b"# header\r\nads.*\r\n\n")
+        r=self.rule("rule_file",path="rules.txt")
+        self.assertEqual(r["content"].encode(),old.read_bytes())
+        self.assertEqual(r["hash"],digest(old.read_bytes()))
+        self.assertEqual(self.rule("rule_file",path=str(old)),r)
+        self.assertEqual(self.rule("rule_file",path="missing.txt")["state"],"missing")
+        self.assertEqual(self.rule("rule_file",kind="etc",path="rules.txt")["error"],"invalid_request")
+        (self.d/"link.txt").symlink_to(old)
+        (self.d/"nested").mkdir(); (self.d/"nested"/"real.txt").write_text("foo")
+        (self.d/"linked").symlink_to(self.d/"nested")
+        for bad in ["../rules.txt","/etc/passwd","dnscrypt-proxy.toml","/etc/hosts.txt","link.txt","linked/real.txt","nested/../rules.txt","rules.txt\nabc.txt"]:
+            self.assertEqual(self.rule("rule_file",path=bad)["error"],"rule_path",bad)
+        self.assertEqual(self.rule("rule_file",path="nested/real.txt")["content"],"foo")
+        os.link(old,self.d/"hard.txt")
+        self.assertEqual(self.rule("rule_file",path="hard.txt")["error"],"rule_path")
+        (self.d/"hard.txt").unlink()
+        old.write_bytes(b'a'*65537)
+        self.assertEqual(self.rule("rule_file",path="rules.txt")["error"],"rule_size")
+        old.write_bytes(b"a\x00b\n")
+        self.assertEqual(self.rule("rule_file",path="rules.txt")["error"],"rule_text")
+        self.assert_original()
+    def test_rule_stage_immutable_and_conflicts(self):
+        old=self.d/"blocked.txt"; old.write_text("ads.*\n")
+        h=digest(old.read_bytes())
+        revision="ads.*\ntracker.*\n# комментарий\n"
+        self.assertEqual(self.rule("rule_stage",path="blocked.txt",base_hash="0"*64,content=revision)["error"],"conflict")
+        self.assertEqual(self.rule("rule_stage",path="blocked.txt",base_hash=h,content=revision,expected="0"*64)["error"],"conflict")
+        self.assertEqual(self.rule("rule_stage",path="blocked.txt",base_hash=h,content="x"*65537)["error"],"rule_size")
+        r=self.rule("rule_stage",path="blocked.txt",base_hash=h,content=revision)
+        self.assertEqual(r["path"],"dcm-rules/blocked_names-"+digest(revision.encode())+".txt")
+        target=self.d/r["path"]
+        self.assertEqual(target.read_bytes(),revision.encode())
+        self.assertEqual(target.stat().st_mode&0o777,0o600)
+        self.assertEqual(target.parent.stat().st_mode&0o777,0o700)
+        self.assertEqual(old.read_text(),"ads.*\n")
+        self.assertEqual(r,self.rule("rule_stage",path="blocked.txt",base_hash=h,content=revision))
+        self.assertEqual(len(list(target.parent.glob("*.txt"))),1)
+        old.write_text("external edit\n")
+        self.assertEqual(self.rule("rule_stage",path="blocked.txt",base_hash=h,content=revision)["error"],"conflict")
+        self.assertEqual(self.rule("rule_file",path=r["path"])["content"],revision)
+        target.write_text("external mutation")
+        self.assertEqual(self.rule("rule_stage",path="",base_hash="missing",content=revision)["error"],"conflict")
+        self.assertEqual(target.read_text(),"external mutation")
+        self.assert_original()
+        self.assertFalse(self.calllog.exists())
+    def test_rule_revision_cap_and_symlink(self):
+        p=self.d/"dcm-rules";p.mkdir(mode=0o700)
+        for i in range(96):(p/f"old-{i}.txt").touch()
+        self.assertEqual(self.rule("rule_stage",base_hash="missing",content="foo\n")["error"],"rule_limit")
+        for file in p.iterdir():file.unlink()
+        p.rmdir();outside=self.d/"other";outside.mkdir();p.symlink_to(outside)
+        self.assertEqual(self.rule("rule_stage",base_hash="missing",content="foo\n")["error"],"storage")
+        self.assertEqual(list(outside.iterdir()),[])
+    def test_rule_revision_restore_and_rollback(self):
+        old=self.d/"original.txt";old.write_text("ads.*\n")
+        self.original=b'[blocked_names]\nblocked_names_file="original.txt"\n'
+        self.config.write_bytes(self.original)
+        result=self.rule("rule_stage",path="original.txt",base_hash=digest(old.read_bytes()),content="ads.*\nnew.example\n")
+        newpath=result["path"];newfile=self.d/newpath
+        candidate='[blocked_names]\nblocked_names_file="'+newpath+'"\n'
+        self.job("apply",candidate+"# BROKEN_DNS\n")
+        self.assertEqual(self.wait()["stage"],"rolled_back");self.assert_original()
+        self.assertEqual(old.read_text(),"ads.*\n");self.assertEqual(newfile.read_text(),"ads.*\nnew.example\n")
+        self.job("apply",candidate)
+        applied=self.wait();self.assertEqual(applied["stage"],"applied")
+        self.assertEqual(self.config.read_text(),candidate)
+        self.assertEqual(self.rpc("call","restore",body=json.dumps({"mode":"apply","expected":digest(candidate.encode()),"name":applied["backup"]}))["stage"],"queued")
+        self.assertEqual(self.wait()["stage"],"applied");self.assert_original()
+        self.assertEqual(old.read_text(),"ads.*\n")
     def test_boot_recovery(self):
         self.backups.mkdir()
         name='backup-20261229-000000.ABC123'
