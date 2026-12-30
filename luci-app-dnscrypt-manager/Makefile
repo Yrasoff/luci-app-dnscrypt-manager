@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 LUCI_TITLE:=DNSCrypt Manager
-LUCI_DESCRIPTION:=Modern LuCI interface for the existing DNSCrypt Proxy service
+LUCI_DESCRIPTION:=Интерфейс LuCI для настройки и мониторинга DNSCrypt Proxy в OpenWrt
 LUCI_DEPENDS:=+luci-base +dnscrypt-proxy2 +rpcd +jshn +jsonfilter +coreutils-timeout
 LUCI_PKGARCH:=all
 PKG_VERSION:=0.6.0_beta1

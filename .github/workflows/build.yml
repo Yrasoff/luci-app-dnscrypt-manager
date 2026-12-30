@@ -1,4 +1,4 @@
-name: Build DNSCrypt Manager
+name: Сборка DNSCrypt Manager
 on:
   push:
     branches: [main]
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: 'Publish the tested version to its Stable or Beta channel'
+        description: 'Опубликовать проверенную версию в стабильном или бета-канале'
         type: boolean
         default: false
 permissions:
@@ -18,18 +18,18 @@ jobs:
       tag: ${{ steps.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
-      - name: Determine package version
+      - name: Определение версии пакета
         id: version
         run: |
           version=$(sed -n 's/^PKG_VERSION:=//p' luci-app-dnscrypt-manager/Makefile)
           version=${version/_beta/-beta.}
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]]
           if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
-            echo "Tag does not match package version" >&2
+            echo "Тег не соответствует версии пакета" >&2
             exit 1
           fi
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
-      - name: Static and RPC tests
+      - name: Проверка кода и тестирование RPC
         run: |
           python3 tests/test_rpc.py
           node tests/test_toml.js
@@ -40,12 +40,12 @@ jobs:
           python3 tests/test_updates.py
           for f in $(find luci-app-dnscrypt-manager/htdocs -name '*.js'); do node --check "$f"; done
           bash -n build.sh tools/build-po2lmo.sh tools/prepare-release.sh tests/test_package.sh
-      - name: Fetch verified OpenWrt 25.12.6 ImageBuilder
+      - name: Загрузка и проверка ImageBuilder для OpenWrt 25.12.6
         run: |
           curl -fsSL --retry 3 "https://downloads.openwrt.org/releases/25.12.6/targets/rockchip/armv8/openwrt-imagebuilder-25.12.6-rockchip-armv8.Linux-x86_64.tar.zst" -o imagebuilder.tar.zst
           echo "cfee81dcfd592a4c28941c2aabf098ccb84d0bd4d2c2eae779bd6e210ae9ddfe  imagebuilder.tar.zst" | sha256sum -c -
           tar --zstd -xf imagebuilder.tar.zst
-      - name: Build and verify APK
+      - name: Сборка и проверка APK
         run: |
           ./build.sh openwrt-imagebuilder-25.12.6-rockchip-armv8.Linux-x86_64
           bash tests/test_package.sh openwrt-imagebuilder-25.12.6-rockchip-armv8.Linux-x86_64
@@ -69,7 +69,7 @@ jobs:
         with:
           name: luci-app-dnscrypt-manager-${{ needs.build.outputs.tag }}
           path: dist
-      - name: Publish verified release assets
+      - name: Публикация проверенных файлов выпуска
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -79,17 +79,17 @@ jobs:
           sha256sum -c SHA256SUMS
           sha256sum -c luci-app-dnscrypt-manager.apk.sha256
           if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release $TAG already exists; refusing to overwrite." >&2
+            echo "Выпуск $TAG уже существует. Перезапись отменена." >&2
             exit 1
           fi
           cat > notes.md <<'NOTES'
-          DNSCrypt Manager for OpenWrt 25.12 (APK, noarch).
+          DNSCrypt Manager для OpenWrt 25.12 (APK, noarch).
 
-          Visual editing of local DNS rule files (domain/IP block and allow lists, forwarding and cloaking), search, raw text mode and content-addressed rule revisions. Preparing a revision never overwrites the original file. Activation uses the existing validated TOML draft and safe apply workflow; earlier rule paths remain available to backups. Basic syntax checks are advisory. See the README for limits and safe testing.
+          Редактор локальных файлов правил поддерживает списки блокировки и исключений для доменов и IP-адресов, перенаправление и подмену DNS. Доступны поиск, визуальное редактирование и работа с текстом. Подготовка версии сохраняет отдельный файл и меняет путь в черновике TOML. Для активации проверьте и безопасно примените черновик. Проверка синтаксиса правил предварительная.
 
-          Test live apply with local terminal access. Installing the interface does not restart DNSCrypt or change its TOML. See the README for direct wget installation with SHA256 verification and known limitations.
+          Перед применением изменений убедитесь, что у вас есть локальный доступ к роутеру по SSH. Установка интерфейса сохраняет текущий TOML и не перезапускает DNSCrypt. [Установка через wget, проверка SHA-256 и ограничения](https://github.com/Yrasoff/luci-app-dnscrypt-manager#readme).
           NOTES
-          # Create a draft, upload all files, and publish only after assets are present.
+          # Сначала загрузить все файлы в черновик, затем опубликовать выпуск.
           gh release create "$TAG" --target "$GITHUB_SHA" --draft --title "DNSCrypt Manager $TAG" --notes-file notes.md
           gh release upload "$TAG" luci-app-dnscrypt-manager-*.apk luci-app-dnscrypt-manager.apk luci-app-dnscrypt-manager.apk.sha256 SHA256SUMS
           channel=stable
@@ -109,5 +109,5 @@ jobs:
           fi
           { echo "${TAG#v}"; cat ../dist/SHA256SUMS; } > "$channel.txt"
           git add -- *.txt
-          git -c user.name=github-actions -c user.email=github-actions[bot]@users.noreply.github.com commit -m "Publish $channel $TAG"
+          git -c user.name=github-actions -c user.email=github-actions[bot]@users.noreply.github.com commit -m "Публикация $TAG в канале $channel"
           git push origin HEAD:refs/heads/channels

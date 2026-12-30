@@ -49,7 +49,7 @@ find "$pkg" -exec touch -d "@$SOURCE_DATE_EPOCH" {} +
 "$bin/fakeroot" -- "$bin/apk" mkpkg \
     --info "name:$name" --info "version:$ver" --info 'arch:noarch' \
     --info 'license:GPL-3.0-only' --info 'depends:luci-base dnscrypt-proxy2 rpcd jshn jsonfilter coreutils-timeout' \
-    --info 'description:LuCI DNSCrypt Proxy manager' \
+    --info 'description:Управление DNSCrypt Proxy через LuCI' \
     --script "post-install:$stage/install" --script "post-upgrade:$stage/install" --script "post-deinstall:$stage/remove" \
     --files "$pkg" --output "$out/$name-$ver.apk"
 "$bin/apk" --allow-untrusted verify "$out/$name-$ver.apk"

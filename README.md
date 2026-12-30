@@ -1,164 +1,14 @@
-# DNSCrypt Manager for OpenWrt
+# DNSCrypt Manager для OpenWrt
 
-Independent modern LuCI interface for the original [DNSCrypt Proxy](https://github.com/DNSCrypt/dnscrypt-proxy).
-First target: OpenWrt 25.12.6 (APK; architecture-independent frontend).
+DNSCrypt Manager позволяет настраивать [DNSCrypt Proxy](https://github.com/DNSCrypt/dnscrypt-proxy) через веб-интерфейс LuCI. Можно выбирать DNS-серверы и ретрансляторы, менять параметры кэша и фильтрации, проверять работу DNS и восстанавливать конфигурацию из резервной копии.
 
-## 0.6.0-beta.1 — local DNS rule file editor
+Приложение рассчитано на **OpenWrt 25.12** с пакетным менеджером APK. Проверено на OpenWrt 25.12.6 с DNSCrypt Proxy 2.1.15. Пакет интерфейса не зависит от архитектуры процессора (`noarch`). Языки интерфейса — русский и английский.
 
-- **Configuration → Rule files** manages blocked/allowed domain names and IP addresses,
-  forwarding rules and cloaking rules. Search every rule in a single scrollable list,
-  add/edit/remove entries, or use the full-height raw text editor. Visual edits preserve
-  unrelated comments and line endings, including repeated mappings and optional schedules.
-- For an existing file, select its type and load it. For an unset path, start with an empty
-  list. **Prepare rule revision** creates a content-addressed file under the protected
-  configuration directory `dcm-rules/` and changes only the corresponding path in the
-  shared TOML draft. **Check draft** and **Save and apply safely** activate the revision.
-  Until then the installed configuration and original file remain untouched. Unprepared
-  changes must be prepared or discarded before checking/saving any TOML draft.
-- Previous revisions are never overwritten or automatically removed, so TOML backups and
-  safe-apply rollback restore the earlier rule-file references. External modifications to
-  the original files are not versioned by this app. Discarding a draft leaves its prepared
-  revision on disk; identical content for the same type reuses the same revision.
-- Import is limited to regular .txt, .list and .rules files inside the DNSCrypt configuration
-  directory (no symlinks, hard links or traversal), 64 KiB per file. Generated revisions use
-  private permissions (0600, directory 0700) for standard root-run DNSCrypt on OpenWrt.
-  Existing larger or external lists remain untouched. No automatic download of rule feeds.
-  Storage is capped at 96 revisions; this beta does not automatically garbage-collect them.
-- There is a basic syntax check for common domain/glob, IP prefix, forwarding and cloaking
-  entries. Advanced lines are preserved; confirm any advisory warnings before staging.
-  DNSCrypt -check validates TOML, but certain erroneous rules are only logged by plugins
-  during loading. A successful DNS health probe is not a test of every individual rule.
-- The Beta channel offers 0.6.0-beta.1; Stable remains 0.5.0 pending real-router verification.
-  Installation changes only the manager, not DNSCrypt settings or rule files.
+[Последняя стабильная версия](https://github.com/Yrasoff/luci-app-dnscrypt-manager/releases/latest) · [Все выпуски, включая бета-версии](https://github.com/Yrasoff/luci-app-dnscrypt-manager/releases)
 
-## 0.5.0 — native DNS monitoring, diagnostics and field help
+## Установка на роутер
 
-- Contextual information icons explain visual configuration parameters in English and Russian.
-  Hover for a short description, or click/tap for keyboard and mobile-friendly help.
-  Includes resolver selection, anonymized routes, sources, cache, filtering, privacy, logs and monitoring.
-  Help does not change the draft; explanations follow DNSCrypt Proxy 2.1.15 semantics.
-
-- **Configuration → Monitoring setup** prepares a compatible native DNSCrypt 2.1.15 profile in
-  the draft. It binds only to 127.0.0.1:9085, generates a random 128-bit Basic Auth password,
-  turns off individual query logging, selects aggregate-only privacy level 2, and disables
-  Prometheus. Apply explicitly using the existing safe apply workflow. No automatic changes on
-  installation. An enabled incompatible monitoring profile is preserved.
-- **Monitoring** displays real total queries, QPS, cache hits/misses, cache hit ratio,
-  blocked requests, average response time, uptime, query types and resolver health, with search,
-  state filter, sorting and optional 15-second refresh. No client addresses or queried domains
-  are returned by the RPC. Idle/stale is not synonymous with unavailable.
-- The HTTP request is sent only to the fixed loopback endpoint via the default OpenWrt BusyBox
-  nc applet, using a bounded response and timeout, with no redirects. Requires nc, timeout and
-  jsonfilter. If 9085 is already occupied or the service does not support native monitoring,
-  metrics will be unavailable. The dashboard reads the saved configuration, so apply and reload.
-- Manual DNS diagnostics uses the daemon’s native -resolve command against the configured
-  listener. It accepts DNS hostnames and reports real returned addresses, with a bounded timeout.
-  It is also available with monitoring disabled. This is a DNS probe, not a test of every server.
-- Upgrade using the Stable channel from 0.4.0 or 0.5.0-beta.1.
-
-## 0.4.0 — filtering, privacy and logging
-
-- **Filtering**: blocked DNS response and TTL, domain/IP block and allow list file paths and
-  log formats, forwarding/cloaking file paths, cloak TTL/PTR and captive portal map.
-- **Privacy and logging**: per-query DNSCrypt keys, TLS session tickets, EDNS client subnet
-  list, application logging and log retention, query/NX logging and ignored DNS query types.
-- Supported settings are based on the official DNSCrypt Proxy 2.1.15 example configuration.
-  New fields update the shared draft on change. Clearing a nonempty field removes its assignment.
-  Unsupported values/layouts are protected. Other settings and comments remain intact.
-- Only TOML settings are edited. Referenced rules/log files are not created, fetched, edited
-  or backed up. DNSCrypt remains the authoritative validator before saving and safe apply.
-- Updating from 0.3.1 or 0.4.0-beta.1: open Services → DNSCrypt Manager → Updates, choose Stable, check and install.
-  Keep local access before applying DNS changes. The first Beta updater was confirmed on OpenWrt 25.12.6.
-  Native monitoring, rules-file editing and additional diagnostics remain future work.
-
-## 0.3.1 — LuCI updates and long lists
-
-- Search and scroll through all servers and routes. Collapse source, static and route editors.
-- A successful apply stays visible for ten seconds. Opening the page hides previous successes. Errors remain visible.
-- **Services → DNSCrypt Manager → Updates** checks Stable or Beta on demand. Stable is the default.
-  Install 0.3.1 once using the SSH instructions below if upgrading from 0.3.0.
-  Save open drafts before installation. The page reloads after the rpcd restart.
-- The updater reads channels/stable.txt or channels/beta.txt from the project's channels branch over HTTPS.
-  It rechecks the selected version and SHA-256 before installation and rejects downgrades.
-  The APK is unsigned. The index and package share a GitHub trust boundary.
-  Only this LuCI package is installed, using apk --no-network. Dependencies must already be present.
-- Maintainers use X.Y.Z for Stable and X.Y.Z_betaN for a Beta APK (revision r1), with tag vX.Y.Z-beta.N
-  and version X.Y.Z-beta.N in the UI and RPC scripts. Publishing a beta leaves Latest unchanged.
-
-## 0.3.0 — resolvers, sources and anonymization (test release)
-
-- DNS servers: search and paginated editing of `server_names` and `disabled_server_names`,
-  with explicit/automatic selection and duplicate-list warnings.
-- Optional catalog: uses the installed daemon's `-list-all -include-relays -json`,
-  with protocol labels, search, add/exclude actions and route suggestions. This lists registered
-  entries, not live health or latency, and may refresh configured source caches. The request
-  is bounded to 15 seconds and the catalog is limited to 64 KiB of extracted name/protocol data.
-- Sources: add, edit and remove explicit `[sources.name]` tables; manage URLs, cache file, Minisign
-  key, refresh interval, prefix, format and legacy URL. Add/edit/remove `[static.name]` DNS stamps.
-- Anonymization: search and paginate `routes`, add/remove/rename routes, add/remove relay names
-  or stamps, set `skip_incompatible` and `direct_cert_fallback`.
-- All tabs share one draft and the existing validate/save/apply/backup pipeline. Visual edits
-  splice targeted values, preserving unrelated TOML text and comments. Explicit removal of a
-  table or route removes that object; references in other lists/routes are not automatically cleaned up. Dotted assignments, inline parent tables, array-of-tables
-  routes or other unsupported layouts must be edited in the raw TOML tab.
-- The 64 KiB full-file limit remains. A synthetic config with 245 resolvers and 180 routes is
-  covered by the structured-editor tests. Real router and Vantage integration still need testing.
-- An explicit `server_names` list bypasses `require_*` filters. Anonymization choices may change
-  privacy or connectivity; choose trusted sources, keys and independent relays. Use Check draft
-  and retain local access before live apply.
-
-## 0.2.1 — layout fix
-
-- Align visual setting labels, TOML keys and inputs within each grid row, even when translated labels wrap.
-- Preserve the 0.2.0 configuration editor, save/apply workflow and backups without functional changes.
-
-## 0.2.0 — configuration editor (test release)
-
-- Larger configuration and log fields, even with themes that previously limited textarea height.
-- Visual editing of supported top-level protocol/filter, network and cache scalars; unknown keys, comments
-  and complex resolver/relay tables are preserved. A separate raw TOML editor is available.
-- Native candidate validation (up to 60 seconds) before save. No change on validation error.
-- SHA256 conflict detection prevents overwriting edits made outside the app.
-- Save without restart, or safe apply with baseline DNS test, backup, service restart and DNS probe.
-  Live apply uses the daemon's configured listener via `-resolve example.org`; it checks for a real
-  A/AAAA response and running service, not every upstream or downstream DNS route. A failed initial
-  probe prevents application. After restart the worker allows around 3 minutes for a response, then
-  restores the prior file and requests a restart. Interruption recovery at boot uses a protected
-  pending marker and never replaces an unrelated external edit.
-- Persistent mode-0600 backups under `/etc/dnscrypt-proxy2/.dnscrypt-manager-backups`,
-  restore with validation or remove explicitly (maximum 20 copies).
-- Test release: the visual editor covers selected simple parameters, not all TOML keys.
-  Full-file preview/editing is limited to 64 KiB. Use the raw editor for complex settings.
-  Keep a separate backup and local SSH access for live-apply tests. Do not uninstall or upgrade
-  the app during an in-progress operation. Native validation may access resolver sources.
-  Existing files referenced by the TOML (blocklists, logs, caches) are not backed up by this app.
-
-### Base functionality
-
-- Services → DNSCrypt Manager → Overview, Configuration, System Log.
-- Service status, installed DNSCrypt version, autostart and monitoring-section detection.
-- Start, stop, restart and enable/disable autostart via the existing init script.
-- Native `-check` validation with a bounded timeout.
-- TOML editor and read-only preview of a detected `.apk-new`.
-- Last 150 matching system log lines (bounded), refresh and scroll controls.
-- English and Russian; theme-compatible layout.
-- Installation does not replace DNSCrypt init scripts, firewall, dnsmasq, Tachyon settings or TOML.
-
-The monitoring section indicator only detects a section, not whether the dashboard is enabled.
-The native check can read sources and perform network initialization; it never replaces the config.
-Stopping or restarting DNSCrypt may disrupt client DNS. The UI requests confirmation.
-The package refreshes LuCI/RPC registration by restarting **rpcd**, not DNSCrypt.
-You may need to reload LuCI or log in again. Configuration/log previews may contain private data.
-The test APK is unsigned; verify its SHA256 before deliberately installing it.
-
-## Install or update directly on OpenWrt 25.12 (APK)
-
-No PC download or file transfer is necessary. Run this in the router's SSH terminal (as root).
-The command always downloads the latest published **stable** release and verifies its SHA256
-before running APK. The temporary directory is removed on exit.
-
-Не нужно скачивать пакет на компьютер: выполните этот блок команд по SSH на роутере.
-Он автоматически скачает последний опубликованный релиз, проверит SHA256 и установит пакет.
+Подключитесь к роутеру по SSH от имени `root` и выполните блок целиком. Он скачает последнюю **стабильную** версию во временный каталог, проверит SHA-256 и установит пакет. При ошибке загрузки или несовпадении контрольной суммы установка прервётся. Временный каталог удалится при выходе.
 
 ```sh
 (
@@ -174,45 +24,162 @@ before running APK. The temporary directory is removed on exit.
 )
 ```
 
-[Latest release and versioned assets](https://github.com/Yrasoff/luci-app-dnscrypt-manager/releases/latest).
+**Пакет не подписан.** Ключ `--allow-untrusted` действует только для этой команды установки. Проверка SHA-256 выявляет повреждение файла или несовпадение версий. Пакет и контрольная сумма размещены в одном репозитории, поэтому такая проверка не защищает от компрометации учётной записи издателя. Не отключайте проверку сертификатов HTTPS.
 
-The APK is unsigned; `--allow-untrusted` applies only to this installation command.
-The checksum detects corruption or mismatches, not a compromised GitHub account or publisher.
-If either download or verification fails, the package is not installed. Do not disable TLS checks.
-This is a **test release**, not a production-stability guarantee.
+Необходимые пакеты — `luci-base`, `dnscrypt-proxy2`, `rpcd`, `jshn`, `jsonfilter` и `coreutils-timeout`. Приложение также использует команды `flock` и `setsid` из BusyBox. Поддержка OpenWrt 24.10 с IPK пока в планах.
 
-Open LuCI → Services → DNSCrypt Manager.
-If the menu is missing, refresh the browser and re-login after RPC restarts.
+После установки откройте **LuCI → Службы → DNSCrypt Manager**. Для регистрации интерфейса перезапускается `rpcd`. Если пункт меню не появился, обновите страницу и при необходимости снова войдите в LuCI.
 
-Remove the interface (the DNSCrypt daemon and its TOML remain untouched):
+Установка сохраняет текущий TOML, файлы правил, сценарий запуска DNSCrypt, настройки межсетевого экрана, dnsmasq и Tachyon. Служба DNSCrypt продолжает работать.
+
+## Обновление через LuCI
+
+Начиная с версии 0.3.1 можно обновляться прямо на роутере. Если установлена более ранняя версия, один раз выполните команду установки по SSH из предыдущего раздела.
+
+1. Сохраните открытые черновики и дождитесь завершения всех операций.
+2. Откройте **DNSCrypt Manager → Обновления**.
+3. Выберите канал **«Стабильный»** или **«Бета»**. По умолчанию выбран стабильный канал.
+4. Нажмите **«Проверить обновления»**, проверьте предложенную версию и нажмите **«Установить обновление»**.
+5. Дождитесь перезапуска `rpcd` и перезагрузки страницы.
+
+Приложение запрашивает по HTTPS файл `stable.txt` или `beta.txt` из ветки `channels`. Перед установкой повторно сверяет версию и SHA-256. Обновляется только DNSCrypt Manager. Для установки используется `apk --no-network`, поэтому зависимости должны быть установлены заранее.
+
+**Понижение версии заблокировано.** Если установленная бета-версия новее стабильной, переключение канала само по себе не вернёт предыдущую версию.
+
+## Разделы интерфейса
+
+| Раздел | Что можно сделать |
+| --- | --- |
+| Обзор | Проверить состояние службы, версию DNSCrypt, автозапуск и наличие секции мониторинга. Запустить, остановить или перезапустить службу, изменить автозапуск. |
+| Конфигурация | Изменить параметры через форму или редактор TOML, посмотреть файл `.apk-new`, проверить черновик и восстановить резервную копию. |
+| Мониторинг | Посмотреть статистику, состояние DNS-серверов и проверить разрешение доменного имени. |
+| Системный журнал | Просмотреть последние 150 подходящих строк объёмом до 32 КиБ, обновить журнал или перейти к его началу и концу. |
+| Обновления | Проверить наличие новой версии и установить её из выбранного канала. |
+
+Чтобы узнать, как параметр влияет на работу DNSCrypt, наведите курсор на значок **ⓘ** или нажмите на него. Открытие подсказки не меняет черновик.
+
+**Конфиденциальность.** Конфигурация может содержать пароли, токены и частные адреса серверов. В журналах могут встречаться домены и IP-адреса клиентов. Перед публикацией снимков экрана или журналов удалите личные данные.
+
+## Работа с конфигурацией
+
+Основной файл — `/etc/dnscrypt-proxy2/dnscrypt-proxy.toml`. Все вкладки настроек используют общий черновик. Визуальный редактор меняет выбранные значения, сохраняя остальные параметры и комментарии. Для сложных конструкций TOML предусмотрен текстовый редактор. Ограничение для просмотра и редактирования файла целиком — 64 КиБ.
+
+### Серверы, источники и анонимизация
+
+- **DNS-серверы.** Пустой список `server_names` включает автоматический выбор. Явный список обходит фильтры `require_*`. Имена из `disabled_server_names` исключаются. Если сервер есть в обоих списках, редактор покажет предупреждение.
+- **Каталог.** По запросу приложение выполняет `-list-all -include-relays -json` с сохранённой конфигурацией. Можно искать серверы и ретрансляторы, смотреть протоколы и выбирать записи для черновика. Наличие в каталоге не гарантирует доступность сервера. Загрузка может обновить кэш источников. Ограничения — 15 секунд и 64 КиБ для извлечённых имён и протоколов.
+- **Источники.** В таблицах `[sources.name]` можно менять адреса загрузки, файл кэша, открытый ключ Minisign, интервал обновления, префикс, формат и устаревший параметр `url`. В `[static.name]` можно добавить сервер вручную по записи DNS Stamp. Используйте доверенные источники и ключи.
+- **Анонимизация.** В списке `routes` можно искать, добавлять, переименовывать и удалять маршруты, менять имена и записи DNS Stamp ретрансляторов, настраивать `skip_incompatible` и `direct_cert_fallback`. Выбирайте независимые ретрансляторы. Изменения могут повлиять на приватность и доступность DNS.
+
+При удалении таблицы или маршрута проверьте ссылки на него в других списках. Редактор не удаляет их автоматически. Для ключей с точечной записью, встроенных родительских таблиц и маршрутов в виде массива таблиц используйте редактор TOML.
+
+### Фильтрация, приватность и журналы
+
+В разделе **«Фильтрация»** задаются тип и время жизни ответа при блокировке, пути к спискам доменов и IP-адресов, форматы журналов, правила перенаправления и подмены, параметры TTL и PTR для подмены и файл сопоставлений для сетей со страницей авторизации.
+
+В разделе **«Приватность и журналы»** настраиваются отдельные ключи DNSCrypt для каждого запроса, билеты сеансов TLS, передача подсети клиента через EDNS, журналы приложения, запросов и несуществующих доменов, сроки хранения и исключения по типам запросов.
+
+Настройки основаны на [примере конфигурации DNSCrypt Proxy 2.1.15](https://github.com/DNSCrypt/dnscrypt-proxy/blob/2.1.15/dnscrypt-proxy/example-dnscrypt-proxy.toml). В этих двух разделах очистка заполненного поля удаляет соответствующий параметр из черновика. Изменение пути само по себе не создаёт и не изменяет файл.
+
+### Файлы правил с версии 0.6.0-beta.1
+
+В **«Конфигурация → Файлы правил»** доступны шесть типов правил — блокировка и разрешение доменов, блокировка и разрешение IP-адресов, перенаправление и подмена DNS. Поиск охватывает весь список. Можно редактировать отдельные строки или весь текст файла. Визуальный режим сохраняет посторонние комментарии, окончания строк, повторяющиеся сопоставления и указанные расписания.
+
+1. Выберите тип правил. Если путь уже задан, нажмите **«Загрузить файл правил»**. Если путь пуст, начните с пустого списка.
+2. Добавьте, измените или удалите записи. Проверьте строки с предупреждениями.
+3. Нажмите **«Подготовить версию правил»**. Приложение сохранит отдельный файл в `/etc/dnscrypt-proxy2/dcm-rules/` и изменит путь в общем черновике TOML. Исходный файл останется на месте.
+4. Нажмите **«Проверить черновик»**, затем **«Сохранить и безопасно применить»**. До проверки или сохранения общего черновика нужно подготовить либо отменить изменения правил.
+
+**Ограничения редактора**
+
+- Поддерживаются обычные файлы `.txt`, `.list` и `.rules` внутри каталога конфигурации DNSCrypt размером до 64 КиБ каждый. Символические и жёсткие ссылки, выход за пределы каталога и автоматическая загрузка внешних списков не поддерживаются.
+- Права доступа для новых файлов — `0600`, для каталога — `0700`. Такой режим рассчитан на стандартный запуск DNSCrypt от имени `root`.
+- Предыдущие версии сохраняются, чтобы можно было восстановить пути из резервной копии TOML. Отмена черновика оставляет подготовленный файл на диске. При совпадении типа и содержимого используется уже созданная версия. Лимит — 96 версий без автоматической очистки.
+- Проверка распространённых шаблонов доменов, префиксов IP, перенаправления и подмены носит рекомендательный характер. Сложные строки можно сохранить после подтверждения. Некоторые ошибки обнаруживаются только при загрузке правил и попадают в журнал. После применения отдельно проверьте нужные домены.
+
+## Проверка, применение и восстановление
+
+Перед изменениями сохраните отдельную копию конфигурации и убедитесь, что у вас есть локальный доступ к роутеру по SSH. Остановка или перезапуск DNSCrypt может временно нарушить работу DNS. Во время операции не обновляйте и не удаляйте приложение.
+
+- **«Проверить черновик»** запускает штатную проверку `dnscrypt-proxy -check` с ограничением в 60 секунд. Проверка может обращаться к источникам и инициализировать сеть. При ошибке основной файл остаётся прежним.
+- **«Сохранить без перезапуска»** проверяет черновик, создаёт резервную копию и сохраняет файл. Новые настройки вступят в силу при следующем запуске службы.
+- **«Сохранить и безопасно применить»** дополнительно проверяет DNS до перезапуска и после него. Если предварительная проверка не прошла, применение отменяется.
+
+Для проверки приложение выполняет `-resolve example.org` через настроенный локальный адрес DNSCrypt, проверяет состояние службы и наличие ответа A или AAAA. Проверка не охватывает все серверы, маршруты и правила. Если после перезапуска в течение примерно трёх минут DNS не отвечает, приложение восстанавливает прежний TOML и запрашивает повторный запуск службы.
+
+Контрольная сумма SHA-256 помогает обнаружить изменения файла вне редактора. Если применение прервалось, при загрузке роутера используется защищённая запись о незавершённой операции. Восстановление не перезаписывает сторонние изменения.
+
+В **«Конфигурация → Резервные копии»** можно восстановить копию с проверкой или удалить её. В каталоге `/etc/dnscrypt-proxy2/.dnscrypt-manager-backups` хранится до 20 копий с правами `0600`. При достижении лимита удалите ненужные копии вручную.
+
+Резервная копия содержит TOML со ссылками на файлы. Содержимое внешних списков, журналов и кэшей в неё не входит. Если вы меняете исходные файлы вручную, сохраняйте их отдельно.
+
+## Мониторинг и диагностика
+
+Откройте **«Конфигурация → Настройка мониторинга»**, подготовьте локальный профиль, безопасно примените черновик и обновите страницу. Наличие секции `[monitoring_ui]` в обзоре само по себе не означает, что мониторинг включён. Уже включённый несовместимый профиль сохраняется без изменений.
+
+Профиль использует только `127.0.0.1:9085` и случайный 128-битный пароль для HTTP Basic Auth. Для мониторинга выбран уровень приватности 2 со сводной статистикой. Запись отдельных запросов в профиле мониторинга и экспорт в Prometheus отключены. Через RPC не передаются адреса клиентов и запрошенные домены.
+
+На панели доступны число запросов, запросы в секунду, попадания и промахи кэша, доля попаданий, блокировки, среднее время ответа, время работы, типы запросов и состояние серверов. Есть поиск, сортировка, фильтр состояния и автообновление каждые 15 секунд. Отсутствие свежих данных не обязательно означает сбой сервера.
+
+Для получения метрик нужны `nc` из BusyBox, `timeout` и `jsonfilter`. Запросы направляются только на указанный локальный адрес с ограничениями времени и размера ответа, без перенаправлений. Если порт занят или версия DNSCrypt не поддерживает встроенный мониторинг, метрики будут недоступны.
+
+Ручная проверка домена работает и при выключенном мониторинге. Она вызывает `dnscrypt-proxy -resolve` с ограничением времени и показывает полученные адреса.
+
+## История изменений
+
+| Версия | Основные изменения |
+| --- | --- |
+| 0.6.0-beta.1 | Визуальное и текстовое редактирование шести типов правил, поиск и сохранение отдельных версий файлов. |
+| 0.5.0 | Подсказки к полям на русском и английском языках. Стабильный выпуск мониторинга и диагностики. |
+| 0.5.0-beta.1 | Локальный профиль мониторинга, статистика, состояние серверов и ручная проверка доменов. |
+| 0.4.0 и 0.4.0-beta.1 | Фильтрация, приватность, журналы и настройка путей к файлам правил. |
+| 0.3.1 | Обновления через LuCI, прокрутка длинных списков, сворачиваемые редакторы. Уведомление об успехе исчезает через 10 секунд, ошибки остаются видимыми. |
+| 0.3.0 | Выбор серверов, каталог, источники, статические записи и маршруты анонимизации. |
+| 0.2.1 | Выравнивание полей при переносе длинных подписей. |
+| 0.2.0 | Редакторы конфигурации, увеличенные поля TOML и журнала, резервные копии и безопасное применение с откатом. |
+| 0.1.0 | Обзор, управление службой, проверка и просмотр TOML, обнаружение `.apk-new` и системный журнал. |
+
+## Удаление
+
+Следующая команда удаляет интерфейс. Служба DNSCrypt и её конфигурация сохраняются.
 
 ```sh
 apk del luci-app-dnscrypt-manager
 ```
 
-Required packages: luci-base, dnscrypt-proxy2, rpcd, jshn, jsonfilter, coreutils-timeout.
-OpenWrt 24.10/IPK support is planned. The app uses the stock BusyBox flock/setsid commands on OpenWrt 25.12.
+## Сборка и тестирование
 
-## Build
+Скачайте официальный ImageBuilder для OpenWrt 25.12.6 (`rockchip/armv8`), сверьте опубликованную контрольную сумму SHA-256 и распакуйте архив. В корне репозитория выполните следующие команды, указав путь к распакованному каталогу.
 
-Download the official OpenWrt 25.12.6 rockchip/armv8 ImageBuilder, verify its published
-SHA256, and extract it. Run `./build.sh path/to/imagebuilder`. A pinned upstream
-LuCI po2lmo compiler is built automatically; an existing po2lmo can be passed as the second argument.
-GitHub Actions builds and verifies the APK on main and version tags. On a matching
-version tag, a main-branch commit with the exact message `release: vX.Y.Z` (or `release: vX.Y.Z-beta.N`), or an explicitly requested publish workflow run from main, it publishes
-the versioned APK, a consistent latest-release alias, its SHA256 file, and the versioned
-SHA256SUMS. Existing releases are never overwritten by the workflow.
+```sh
+./build.sh /path/to/imagebuilder
+bash tests/test_package.sh /path/to/imagebuilder
+bash tools/prepare-release.sh
+```
 
-Optional browser layout regression test (requires Playwright and Chromium):
+Сценарий автоматически собирает компилятор переводов LuCI `po2lmo` из зафиксированной версии исходников. Путь к готовому компилятору можно передать вторым аргументом `build.sh`. Готовые пакеты и контрольные суммы появятся в `dist/`.
+
+Для дополнительных проверок интерфейса нужны Playwright и Chromium. Тесты редактора включают конфигурацию с 245 DNS-серверами и 180 маршрутами.
+
 ```sh
 CHROMIUM=/path/to/chromium node tests/test_layout.js
 CHROMIUM=/path/to/chromium node tests/test_advanced_ui.js
+CHROMIUM=/path/to/chromium node tests/test_monitor_ui.js
+CHROMIUM=/path/to/chromium node tests/test_rules_ui.js
 ```
 
-## Roadmap
+### Публикация выпусков
 
-Next: rules-file management and additional diagnostics.
+GitHub Actions собирает и проверяет APK при изменениях в `main` и при создании тегов версий. Публикацию запускает тег, совпадающий с версией пакета, коммит в `main` с точным сообщением `release: vX.Y.Z` или `release: vX.Y.Z-beta.N`, либо ручной запуск из `main` с включённой публикацией.
 
-## License
+Стабильный пакет использует версию `X.Y.Z`, тестовый — `X.Y.Z_betaN`. Для бета-версии в интерфейсе и RPC используется запись `X.Y.Z-beta.N`, для тега — `vX.Y.Z-beta.N`. Ревизия пакета — `r1`.
 
-GPL-3.0-only. This application is independent of DNSCrypt Proxy and is not an official DNSCrypt or OpenWrt component.
+К выпуску прикладываются APK с номером версии, копия с постоянным именем, файл контрольной суммы этой копии и `SHA256SUMS`. Существующие выпуски не перезаписываются. Публикация бета-версии сохраняет отметку последнего стабильного выпуска.
+
+## Планы
+
+Дальнейшее развитие редактора правил, расширение диагностики и поддержка OpenWrt 24.10 с IPK.
+
+## Лицензия
+
+GPL-3.0-only. DNSCrypt Manager — независимый проект. Он не является официальным компонентом DNSCrypt Proxy или OpenWrt.
