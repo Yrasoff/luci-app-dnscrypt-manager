@@ -12,7 +12,7 @@ pkg="$stage/pkg"
 mkdir -p "$pkg/www" "$pkg/usr/lib/lua/luci/i18n"
 cp -R "$name/htdocs/." "$pkg/www/"
 cp -R "$name/root/." "$pkg/"
-chmod 0755 "$pkg/usr/libexec/rpcd/dnscrypt-manager-update" "$pkg/usr/libexec/rpcd/dnscrypt-manager" "$pkg/usr/libexec/dnscrypt-manager/worker" "$pkg/etc/init.d/dnscrypt-manager-recovery"
+chmod 0755 "$pkg/usr/libexec/rpcd/dnscrypt-manager-update" "$pkg/usr/libexec/rpcd/dnscrypt-manager" "$pkg/usr/libexec/dnscrypt-manager/worker" "$pkg/etc/init.d/dnscrypt-manager-recovery" "$pkg/etc/init.d/dnscrypt-manager-stats" "$pkg/usr/libexec/dnscrypt-manager/collect"
 if [ "$#" -ge 2 ]; then
     po2lmo=$(realpath "$2")
 else
@@ -32,9 +32,19 @@ fi
 exit 0
 SCRIPT
 chmod 0755 "$stage/refresh"
-# Enable only the dedicated recovery hook; never start/stop DNSCrypt at installation.
+# Only manager-owned services are affected.
 cp "$stage/refresh" "$stage/install"
 sed -i '/^exit 0$/i [ ! -x /etc/init.d/dnscrypt-manager-recovery ] || /etc/init.d/dnscrypt-manager-recovery enable >/dev/null 2>\&1' "$stage/install"
+sed -i '/^exit 0$/i /etc/init.d/dnscrypt-manager-stats enable\n/etc/init.d/dnscrypt-manager-stats restart' "$stage/install"
+cat > "$stage/stop" <<'SCRIPT'
+#!/bin/sh
+[ -z "${IPKG_INSTROOT:-}" ] || exit 0
+/etc/init.d/dnscrypt-manager-stats stop
+/etc/init.d/dnscrypt-manager-stats disable
+[ -L /tmp/dnscrypt-manager-stats ] || rm -f /tmp/dnscrypt-manager-stats/summary 2>/dev/null || true
+exit 0
+SCRIPT
+chmod 0755 "$stage/stop"
 cp "$stage/refresh" "$stage/remove"
 sed -i '/^exit 0$/i rm -f /etc/rc.d/S17dnscrypt-manager-recovery' "$stage/remove"
 chmod 0755 "$stage/install" "$stage/remove"
@@ -50,7 +60,7 @@ find "$pkg" -exec touch -d "@$SOURCE_DATE_EPOCH" {} +
     --info "name:$name" --info "version:$ver" --info 'arch:noarch' \
     --info 'license:GPL-3.0-only' --info 'depends:luci-base dnscrypt-proxy2 rpcd jshn jsonfilter coreutils-timeout' \
     --info 'description:Управление DNSCrypt Proxy через LuCI' \
-    --script "post-install:$stage/install" --script "post-upgrade:$stage/install" --script "post-deinstall:$stage/remove" \
+    --script "post-install:$stage/install" --script "post-upgrade:$stage/install" --script "pre-deinstall:$stage/stop" --script "post-deinstall:$stage/remove" \
     --files "$pkg" --output "$out/$name-$ver.apk"
 "$bin/apk" --allow-untrusted verify "$out/$name-$ver.apk"
 (cd "$out"; sha256sum "$name-$ver.apk" > SHA256SUMS)

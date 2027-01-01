@@ -8,6 +8,7 @@
           "configuration",
           "logs",
           "analysis",
+          "history",
           "job",
           "backups",
           "metrics"

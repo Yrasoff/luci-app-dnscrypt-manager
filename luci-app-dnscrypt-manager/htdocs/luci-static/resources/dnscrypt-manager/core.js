@@ -10,6 +10,7 @@ var metrics = rpc.declare({object:'dnscrypt-manager',reject:true,method:'metrics
 var diagnose = rpc.declare({object:'dnscrypt-manager',reject:true,method:'diagnose',params:['domain']});
 var logs = rpc.declare({ object: 'dnscrypt-manager', reject: true, method: 'logs' });
 var analysis = rpc.declare({ object: 'dnscrypt-manager', reject: true, method: 'analysis' });
+var historyStats = rpc.declare({ object: 'dnscrypt-manager', reject: true, method: 'history' });
 var check = rpc.declare({ object: 'dnscrypt-manager', reject: true, method: 'check' });
 var control = rpc.declare({ object: 'dnscrypt-manager', reject: true, method: 'control', params: ['action'] });
 var edit = rpc.declare({ object:'dnscrypt-manager', reject:true, method:'edit', params:['mode','expected','content'] });
@@ -217,7 +218,7 @@ function textArea(label, readonly) {
         style:'min-height:clamp(360px,60vh,850px)!important;max-height:none!important;resize:vertical!important;width:100%!important;box-sizing:border-box;'});
     a.readOnly=!!readonly;return a;
 }
-return baseclass.extend({status:status, configuration:configuration, catalog:catalog, metrics:metrics, diagnose:diagnose, logs:logs, analysis:analysis, check:check, control:control,
+return baseclass.extend({status:status, configuration:configuration, catalog:catalog, metrics:metrics, diagnose:diagnose, logs:logs, analysis:analysis, historyStats:historyStats, check:check, control:control,
     ruleFile:ruleFile,ruleStage:ruleStage,edit:edit,job:job,backups:backups,restore:restore,deleteBackup:deleteBackup,recover:recover,textArea:textArea,
     checkResponse:checkResponse, notifyError:notifyError, writeable:writeable, style:style, heading:heading,
     tile:tile, button:button, helpText:helpText, helpKey:helpKey, hint:hint, field:field, hintedInput:hintedInput, hintedHeading:hintedHeading, showResult:showResult, confirmAction:confirmAction});

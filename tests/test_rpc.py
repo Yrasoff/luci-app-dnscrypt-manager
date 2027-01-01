@@ -122,14 +122,14 @@ python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); q=sys.argv[2]; prin
         methods=self.rpc('list')
         acl=json.loads((PACKAGE/'root/usr/share/rpcd/acl.d/luci-app-dnscrypt-manager.json').read_text())['luci-app-dnscrypt-manager']
         read=set(acl['read']['ubus']['dnscrypt-manager']);write=set(acl['write']['ubus']['dnscrypt-manager'])
-        self.assertEqual(read,{'status','configuration','logs','analysis','backups','job','metrics'})
+        self.assertEqual(read,{'status','configuration','logs','analysis','history','backups','job','metrics'})
         self.assertEqual(write,{'catalog','check','control','edit','restore','delete_backup','recover','diagnose','rule_file','rule_stage'})
         self.assertEqual(set(methods),read|write)
     def test_status(self):
         r=self.rpc('call','status')
         for k in ['running','enabled','installed','monitoring_section','config_present','apk_new','service_present']:
             self.assertTrue(r[k],k)
-        self.assertEqual(r['version'],'2.1.15');self.assertEqual(r['app_version'],'0.7.0-beta.1')
+        self.assertEqual(r['version'],'2.1.15');self.assertEqual(r['app_version'],'0.8.0-beta.1')
         self.incoming.unlink();self.assertFalse(self.rpc('call','status')['apk_new'])
     def test_monitoring_metrics_and_diagnostic(self):
         token=base64.b64encode(b'dnscrypt-manager:'+b'0'*32).decode()
@@ -176,6 +176,13 @@ cat "$TEST_ROOT/metrics.json"
         self.assertEqual(self.rpc('call','analysis')['log'],'42: [resolver] TIMEOUT')
         r=self.rpc('call','logs')
         self.assertIn('query failed',r['log']);self.assertNotIn('unrelated',r['log'])
+    def test_log_window(self):
+        write_executable(self.d/'logread', "#!/bin/sh\nawk 'BEGIN{for(i=1;i<=1800;i++)print \"dnscrypt-manager: \" i}'\n")
+        r=self.rpc('call','logs')
+        self.assertEqual(r['omitted'],200)
+        self.assertEqual(len(r['log'].splitlines()),1600)
+        self.assertTrue(r['log'].startswith('dnscrypt-manager: 201\n'))
+        self.assertTrue(r['log'].endswith('1800'))
     def test_catalog(self):
         r=self.rpc('call','catalog')
         self.assertEqual(r['code'],0)

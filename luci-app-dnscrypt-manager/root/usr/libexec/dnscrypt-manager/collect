@@ -1,0 +1,29 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+umask 077
+export LC_ALL=C
+dir=/tmp/dnscrypt-manager-stats
+mkdir -m 700 "$dir" 2>/dev/null || {
+    [ ! -L "$dir" ] && [ -d "$dir" ] &&
+        ls -nd "$dir" | awk '$1=="drwx------" && $3==0 {ok=1} END{exit !ok}' || exit 1
+}
+cd "$dir" || exit 1
+rm -f summary pending
+# One subscription for both the initial backlog and new events.
+# Keep the filter in logread to avoid feeding unrelated messages into awk.
+logread -f -l 3000 -e 'dnscrypt-proxy' -p "$dir/reader.pid" |
+    awk -f /usr/libexec/dnscrypt-manager/history.awk &
+parser=$!
+cleanup() {
+    kill "$parser" 2>/dev/null
+    if reader=$(cat reader.pid 2>/dev/null); then
+        case "$reader" in ''|*[!0-9]*) ;; *)
+            [ "$(cat "/proc/$reader/comm" 2>/dev/null)" != logread ] || kill "$reader" 2>/dev/null ;;
+        esac
+    fi
+    rm -f reader.pid pending
+}
+trap 'cleanup; exit 0' TERM INT
+wait "$parser"
+cleanup
+exit 1

@@ -363,6 +363,58 @@ function render(tab, ctx) {
             ['lb_estimator','bool',_('Latency estimation')]
         ])];
     }
+    function historyPanel(selected,excluded){
+        var box=E('div',{class:'dcm-tile'},[
+            E('h3',{},[_('Cumulative statistics')]),
+            text(_('The background service reads logread with LuCI closed. RAM counters restart with the collector and include available recent checks. Missing results are ignored.')),
+            core.button(_('Refresh statistics'),function(){
+                return core.historyStats().then(core.checkResponse).then(function(r){state.stats=r;ctx.repaint();}).catch(core.notifyError);
+            })
+        ]);
+        if(!state.stats)return box;
+        if(!state.stats.running)box.appendChild(text(_('Collector stopped. Displayed counters may be stale.')));
+        if(!state.stats.data){
+            box.appendChild(text(_('Waiting for a completed DNSCrypt check in the system log.')));
+            return box;
+        }
+        var lines=state.stats.data.trim().split('\n'),header=lines.shift().split('\t');
+        var rows=lines.map(function(line){
+            var v=line.split('\t'),ok=+v[1],timeout=+v[2],bad=+v[3],n=ok+timeout+bad;
+            var avg=ok?Math.round(+v[4]/ok):null;
+            return {relay:v[0].startsWith('R:'),name:v[0].slice(2),ok:ok,timeout:timeout,bad:bad,n:n,avg:avg,
+                issue:bad>=2?_('Check signatures'):n>=3&&timeout*2>=n?_('Frequent timeouts'):ok>=3&&avg>=400?_('High average RTT'):''};
+        }).filter(function(r){return r.n>0;});
+        var relays=rows.filter(function(r){return r.relay;}),servers=rows.filter(function(r){return !r.relay;});
+        box.appendChild(E('div',{class:'dcm-grid'},[
+            core.tile(_('Check cycles'),header[0]),core.tile(_('Resolvers'),String(servers.length)),
+            core.tile(_('Relays'),String(relays.length)),core.tile(_('Review'),String(rows.filter(function(r){return r.issue;}).length))
+        ]));
+        if(header[2]&&header[2]!=='-')box.appendChild(text(header[2]+' → '+header[3]));
+        if(header[1]==='1')box.appendChild(text(_('Storage limit reached. Some names were omitted.')));
+        box.appendChild(text(_('OK share = OK / (OK + timeouts + signature errors). Average initial RTT uses successful checks. Relay results describe entire routes.')));
+        box.appendChild(text(_('Review after two signature errors, at least half timeouts in three or more observations, or average RTT of 400 ms or higher over three or more successes.')));
+        var active=selected.filter(function(s){return excluded.indexOf(s)<0;});
+        function listRows(items,id,title){
+            if(!items.length)return;
+            items.sort(function(a,b){return Number(!!b.issue)-Number(!!a.issue)||a.ok/a.n-b.ok/b.n||b.avg-a.avg;});
+            box.appendChild(E('h4',{},[title]));
+            box.appendChild(searchList(id,items,function(r){return r.name+' '+r.issue;},function(r){
+                var details=['OK '+r.ok+'/'+r.n+' ('+(100*r.ok/r.n).toFixed(1)+'%)','TIMEOUT '+r.timeout,
+                    _('Signature errors')+' '+r.bad,'RTT '+(r.avg===null?'—':r.avg+' ms')];
+                if(!r.relay&&excluded.indexOf(r.name)>=0)details.push(_('Excluded'));
+                else if(!r.relay&&selected.length&&selected.indexOf(r.name)<0)details.push(_('Outside current selection'));
+                var children=[E('strong',{},[r.name]),E('div',{class:'dcm-note'},[details.join(' · ')])];
+                if(r.issue)children.push(E('span',{class:'dcm-warn'},[r.issue]));
+                var nodes=[E('div',{class:'dcm-entry-name'},children)];
+                if(r.issue&&!r.relay&&active.indexOf(r.name)>=0&&active.some(function(n){return n!==r.name;}))
+                    nodes.push(action(_('Exclude in draft'),function(){edit(function(t){return structured.addList(t,[],'disabled_server_names',r.name);});}));
+                return E('div',{class:'dcm-list-row'},nodes);
+            }));
+        }
+        listRows(servers,'historyServers',_('Resolvers'));
+        listRows(relays,'historyRelays',_('Relays'));
+        return box;
+    }
     function analysis(){
         var out=[E('h3',{},[_('Draft recommendations')])],selected=[],excluded=[];
         try{
@@ -379,6 +431,7 @@ function render(tab, ctx) {
                     edit(function(t){return structured.unsetValue(t,[],'fallback_resolvers','array');});
                 }));
         }catch(e){out.push(warning());}
+        out.unshift(historyPanel(selected,excluded));
         out.push(E('h3',{},[_('Resolver checks')]),text(_('Local system log snapshot. Initial RTT is not query latency. The log may be truncated or reflect an older configuration. Check repeated failures before excluding a resolver.')),
             action(_('Read system log'),function(){
                 state.scanning=true;ctx.repaint();

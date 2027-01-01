@@ -1438,3 +1438,51 @@ msgstr "Ошибка подписи"
 
 msgid "Exclude in draft"
 msgstr "Исключить в черновике"
+
+msgid "Cumulative statistics"
+msgstr "Накопительная статистика"
+
+msgid "The background service reads logread with LuCI closed. RAM counters restart with the collector and include available recent checks. Missing results are ignored."
+msgstr "Фоновая служба читает журнал роутера даже при закрытой LuCI. При запуске сборщика счётчики в ОЗУ обнуляются и учитывают доступные недавние проверки. Пропуски не считаются ошибками."
+
+msgid "Refresh statistics"
+msgstr "Обновить статистику"
+
+msgid "Collector stopped. Displayed counters may be stale."
+msgstr "Сборщик остановлен. Счётчики могут быть устаревшими."
+
+msgid "Waiting for a completed DNSCrypt check in the system log."
+msgstr "Ожидание завершённой проверки DNSCrypt в системном журнале."
+
+msgid "Check cycles"
+msgstr "Циклы проверок"
+
+msgid "Review"
+msgstr "Стоит проверить"
+
+msgid "Storage limit reached. Some names were omitted."
+msgstr "Достигнут лимит хранения. Часть имён пропущена."
+
+msgid "OK share = OK / (OK + timeouts + signature errors). Average initial RTT uses successful checks. Relay results describe entire routes."
+msgstr "Доля успешных проверок рассчитана по ответам OK, тайм-аутам и ошибкам подписи. Средний начальный RTT учитывает только успешные проверки. У ретрансляторов показан результат маршрута целиком."
+
+msgid "Review after two signature errors, at least half timeouts in three or more observations, or average RTT of 400 ms or higher over three or more successes."
+msgstr "Рекомендации появляются после двух ошибок подписи, при доле тайм-аутов от 50 % за три и более наблюдения или среднем RTT от 400 мс за три и более успешные проверки."
+
+msgid "Check signatures"
+msgstr "Проверьте подписи"
+
+msgid "Frequent timeouts"
+msgstr "Частые тайм-ауты"
+
+msgid "High average RTT"
+msgstr "Высокий средний RTT"
+
+msgid "Outside current selection"
+msgstr "Вне текущего списка"
+
+msgid "Older matching lines omitted:"
+msgstr "Пропущено более ранних строк"
+
+msgid "Up to 1600 DNSCrypt lines (96 KiB) from the router log buffer. Private domains or server names may appear. Background statistics are collected separately."
+msgstr "До 1600 строк DNSCrypt (96 КиБ) из буфера системного журнала роутера. Возможны частные домены и имена серверов. Фоновая статистика собирается отдельно."
