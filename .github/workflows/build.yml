@@ -43,7 +43,7 @@ jobs:
           bash -n build.sh tools/build-po2lmo.sh tools/prepare-release.sh tests/test_package.sh
       - name: Загрузка и проверка ImageBuilder для OpenWrt 25.12.6
         run: |
-          curl -fsSL --retry 3 "https://downloads.openwrt.org/releases/25.12.6/targets/rockchip/armv8/openwrt-imagebuilder-25.12.6-rockchip-armv8.Linux-x86_64.tar.zst" -o imagebuilder.tar.zst
+          curl -4 -fsSL --connect-timeout 12 --max-time 120 --speed-limit 1024 --speed-time 20 --retry 3 "https://downloads.openwrt.org/releases/25.12.6/targets/rockchip/armv8/openwrt-imagebuilder-25.12.6-rockchip-armv8.Linux-x86_64.tar.zst" -o imagebuilder.tar.zst
           echo "cfee81dcfd592a4c28941c2aabf098ccb84d0bd4d2c2eae779bd6e210ae9ddfe  imagebuilder.tar.zst" | sha256sum -c -
           tar --zstd -xf imagebuilder.tar.zst
       - name: Сборка и проверка APK
