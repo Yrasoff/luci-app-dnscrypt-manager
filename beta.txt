@@ -1,2 +1,2 @@
-0.6.0-beta.1
-e06d91d5a87d2082a64bc539db19f535bf2d878a18b5563bdb09311b059a015f  luci-app-dnscrypt-manager-0.6.0_beta1-r1.apk
+0.7.0-beta.1
+4631b5d9157dbd5e697fce21e0b6c530c494244bca5def4a02078ed706a67bff  luci-app-dnscrypt-manager-0.7.0_beta1-r1.apk
