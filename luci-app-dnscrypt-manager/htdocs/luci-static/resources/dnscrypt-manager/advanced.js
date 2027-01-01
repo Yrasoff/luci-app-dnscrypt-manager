@@ -5,6 +5,45 @@
 'require dnscrypt-manager.structured as structured';
 'require dnscrypt-manager.monitor as monitor';
 
+// The last visible probe cycle may be incomplete on a small log ring.
+function analyzeLog(log){
+    var pid,rows,sorted,live;
+    function reset(id){pid=id;rows=new Map();sorted=false;live=null;}
+    function entry(name){
+        if(!rows.has(name))rows.set(name,{name:name,rtt:null,relay:''});
+        return rows.get(name);
+    }
+    reset('');
+    log.split(/\r?\n/).forEach(function(line){
+        var m=line.match(/^(\d+): (.*)$/);
+        if(!m)return;
+        var msg=m[2];
+        if(pid!==m[1]||live!==null||(sorted&&/^(Anonymizing|Sorted)/.test(msg)))reset(m[1]);
+        if((m=msg.match(/^Anonymizing queries for \[([^\]]+)\] via \[([^\]]+)\]/)))entry(m[1]).relay=m[2];
+        else if((m=msg.match(/^\[([^\]]+)\] (TIMEOUT|Incorrect signature)/)))entry(m[1])[m[2]==='TIMEOUT'?'timeout':'signature']=true;
+        else if(/^Sorted latencies:/.test(msg))sorted=true;
+        else if((m=msg.match(/^- +(\d+)ms (\S+)/)))entry(m[2]).rtt=Number(m[1]);
+        else if((m=msg.match(/^Server with the lowest initial latency: .*live servers: (\d+)/)))live=Number(m[1]);
+    });
+    var items=Array.from(rows.values()),relays=new Map();
+    var totals={live:live,measured:0,over300:0,timeouts:0,signatures:0};
+    items.forEach(function(r){
+        if(r.rtt!==null)totals.measured++;
+        if(r.rtt>300)totals.over300++;
+        if(r.timeout)totals.timeouts++;
+        if(r.signature)totals.signatures++;
+        if(r.relay){
+            if(!relays.has(r.relay))relays.set(r.relay,{name:r.relay,n:0,timeouts:0});
+            var group=relays.get(r.relay);
+            group.n++;
+            if(r.timeout)group.timeouts++;
+        }
+    });
+    function rank(x){return x.signature?-2:x.timeout?-1:x.rtt===null?Infinity:x.rtt;}
+    items.sort(function(a,b){return rank(a)-rank(b);});
+    return {items:items,totals:totals,relays:Array.from(relays.values()).filter(function(g){return g.timeouts;}).sort(function(a,b){return b.timeouts-a.timeouts;})};
+}
+
 function render(tab, ctx) {
     var draft=ctx.draft(), state=ctx.state;
     function text(s){return E('p',{class:'dcm-note'},[s]);}
@@ -318,6 +357,55 @@ function render(tab, ctx) {
         else c.push(action(_('Disable local monitoring'),function(){edit(monitor.disable);}));
         return c;
     }
+    function balance(){
+        return [settingsCard(_('Load balancing'),_('To spread requests across more fast resolvers, try p5 instead of p2. This does not guarantee different providers or anonymous routes.'),[],[
+            ['lb_strategy','enum',_('Resolver selection strategy'),['wp2','p2','p3','p5','p10','ph','first','random'].map(function(s){return [s,s];})],
+            ['lb_estimator','bool',_('Latency estimation')]
+        ])];
+    }
+    function analysis(){
+        var out=[E('h3',{},[_('Draft recommendations')])],selected=[],excluded=[];
+        try{
+            selected=structured.getList(draft,[],'server_names');
+            excluded=structured.getList(draft,[],'disabled_server_names');
+            if(selected.length){
+                out.push(text(_('Explicit selection bypasses require_* filters. Verify resolver properties in the catalog.')));
+                var unused=structured.getRoutes(draft).filter(function(r){return r.server!=='*'&&selected.indexOf(r.server)<0;});
+                if(unused.length)out.push(text(_('Routes outside the selected list. Check before removing:')+' '+unused.map(function(r){return r.server;}).join(', ')));
+            }
+            var boot=structured.getList(draft,[],'bootstrap_resolvers');
+            if(boot.length&&JSON.stringify(boot)===JSON.stringify(structured.getList(draft,[],'fallback_resolvers')))
+                out.push(action(_('Remove duplicate fallback_resolvers from draft'),function(){
+                    edit(function(t){return structured.unsetValue(t,[],'fallback_resolvers','array');});
+                }));
+        }catch(e){out.push(warning());}
+        out.push(E('h3',{},[_('Resolver checks')]),text(_('Local system log snapshot. Initial RTT is not query latency. The log may be truncated or reflect an older configuration. Check repeated failures before excluding a resolver.')),
+            action(_('Read system log'),function(){
+                state.scanning=true;ctx.repaint();
+                return core.analysis().then(core.checkResponse).then(function(r){state.scan=analyzeLog(r.log||'');})
+                    .catch(function(e){state.scan=null;core.notifyError(e);}).finally(function(){state.scanning=false;ctx.repaint();});
+            },state.scanning));
+        var scan=state.scan;
+        if(!scan)return out;
+        var t=scan.totals;
+        out.push(text([_('Live resolvers')+' '+(t.live===null?'?':t.live),'RTT '+t.measured,'> 300 ms '+t.over300,'TIMEOUT '+t.timeouts,_('Signature errors')+' '+t.signatures].join(' · ')));
+        if(t.live===null||t.live!==t.measured)out.push(text(_('Missing or incomplete latency table. Missing names do not indicate failures.')));
+        if(t.signatures)out.push(text(_('Check the source and certificate for signature errors. Keep verification enabled.')));
+        if(scan.relays.length)out.push(text(_('Timeouts per relay / observed routes. Check shared relays first.')+' '+scan.relays.map(function(g){return g.name+' '+g.timeouts+'/'+g.n;}).join(', ')));
+        out.push(E('details',{},[E('summary',{},[_('Anonymous summary for copying')]),E('pre',{},[JSON.stringify(t,null,2)])]));
+        var active=selected.filter(function(s){return excluded.indexOf(s)<0;});
+        out.push(searchList('probeRows',scan.items,function(r){return r.name+' '+r.relay+(r.timeout?' TIMEOUT':'')+(r.signature?' signature':'');},function(r){
+            var labels=[r.name,r.relay,r.signature?_('Signature error'):'',r.timeout?'TIMEOUT':'',r.rtt===null?'':r.rtt+' ms'];
+            if(excluded.indexOf(r.name)>=0)labels.push(_('Excluded'));
+            var nodes=[E('div',{class:'dcm-entry-name'},[labels.filter(Boolean).join(' · ')])];
+            if((r.timeout||r.signature||r.rtt>300)&&active.indexOf(r.name)>=0&&active.some(function(n){return n!==r.name;}))
+                nodes.push(action(_('Exclude in draft'),function(){edit(function(s){return structured.addList(s,[],'disabled_server_names',r.name);});}));
+            return E('div',{class:'dcm-list-row'},nodes);
+        }));
+        return out;
+    }
+    if(tab==='balance')return safe(balance);
+    if(tab==='analysis')return analysis();
     if(tab==='monitoring')return safe(monitoring);
     if(tab==='filtering')return safe(filtering);
     if(tab==='privacy')return safe(privacy);
@@ -327,4 +415,4 @@ function render(tab, ctx) {
         .concat(safe(function(){return sourceTables('sources');}),safe(function(){return sourceTables('static');}));
     return [];
 }
-return baseclass.extend({render:render});
+return baseclass.extend({render:render,analyzeLog:analyzeLog});

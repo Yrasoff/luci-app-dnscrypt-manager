@@ -1372,3 +1372,69 @@ msgstr "Используйте IP-адрес или шаблон префикс�
 
 msgid "Write access is required to manage local rule files."
 msgstr "Для управления локальными файлами правил требуется доступ на запись."
+
+msgid "Load balancing"
+msgstr "Балансировка"
+
+msgid "Analysis"
+msgstr "Аналитика"
+
+msgid "p2 and p5 randomly select one of the fastest two or five resolvers. wp2 uses weighted selection. first prefers the fastest, ph uses the faster half and random uses the entire pool."
+msgstr "p2 и p5 случайно выбирают один из двух или пяти самых быстрых серверов. wp2 учитывает веса серверов. first предпочитает самый быстрый, ph выбирает из быстрой половины, random — из всего списка."
+
+msgid "Periodically sample other resolvers to update latency estimates. Leave enabled for changing network conditions."
+msgstr "Периодически проверяет другие серверы для уточнения задержек. Если качество сети меняется, оставьте включённым."
+
+msgid "To spread requests across more fast resolvers, try p5 instead of p2. This does not guarantee different providers or anonymous routes."
+msgstr "Для распределения запросов между большим числом быстрых серверов попробуйте p5 вместо p2. Это не гарантирует выбор разных операторов или анонимных маршрутов."
+
+msgid "Resolver selection strategy"
+msgstr "Стратегия выбора сервера"
+
+msgid "Latency estimation"
+msgstr "Оценка задержек"
+
+msgid "Draft recommendations"
+msgstr "Рекомендации по черновику"
+
+msgid "Explicit selection bypasses require_* filters. Verify resolver properties in the catalog."
+msgstr "При явном выборе серверов фильтры require_* не применяются. Проверьте свойства серверов в каталоге."
+
+msgid "Routes outside the selected list. Check before removing:"
+msgstr "Маршруты к серверам вне списка выбора. Проверьте перед удалением"
+
+msgid "Remove duplicate fallback_resolvers from draft"
+msgstr "Убрать из черновика fallback_resolvers, дублирующий bootstrap_resolvers"
+
+msgid "Resolver checks"
+msgstr "Проверки DNS-серверов"
+
+msgid "Local system log snapshot. Initial RTT is not query latency. The log may be truncated or reflect an older configuration. Check repeated failures before excluding a resolver."
+msgstr "Данные из системного журнала роутера. Начальный RTT показывает задержку при проверке сервера. Время ответа на запрос может отличаться. Журнал может быть неполным или относиться к старым настройкам. Перед исключением сервера проверьте, повторяются ли ошибки."
+
+msgid "Read system log"
+msgstr "Прочитать системный журнал"
+
+msgid "Live resolvers"
+msgstr "Доступны"
+
+msgid "Signature errors"
+msgstr "Ошибки подписи"
+
+msgid "Missing or incomplete latency table. Missing names do not indicate failures."
+msgstr "Таблица задержек отсутствует или неполная. По отсутствию имени нельзя судить о доступности сервера."
+
+msgid "Check the source and certificate for signature errors. Keep verification enabled."
+msgstr "При ошибках подписи проверьте источник и сертификат. Оставьте проверку подписи включённой."
+
+msgid "Timeouts per relay / observed routes. Check shared relays first."
+msgstr "Тайм-ауты / маршруты в журнале. Сначала проверьте общие ретрансляторы."
+
+msgid "Anonymous summary for copying"
+msgstr "Обезличенная сводка для копирования"
+
+msgid "Signature error"
+msgstr "Ошибка подписи"
+
+msgid "Exclude in draft"
+msgstr "Исключить в черновике"

@@ -3,7 +3,7 @@
 . /usr/libexec/dnscrypt-manager/common.sh
 pkg=luci-app-dnscrypt-manager
 repo=Yrasoff/luci-app-dnscrypt-manager
-current=0.6.0-beta.1
+current=0.7.0-beta.1
 fail() { printf '{"error":"%s"}\n' "$1"; exit 0; }
 fetch() {
     (ulimit -f "$3" && exec timeout -s KILL 12 wget -T 9 -q -O "$2" "$1") >/dev/null 2>&1 && [ -s "$2" ]

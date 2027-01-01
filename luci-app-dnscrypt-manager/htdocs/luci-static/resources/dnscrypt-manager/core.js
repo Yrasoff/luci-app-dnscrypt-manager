@@ -9,6 +9,7 @@ var catalog = rpc.declare({ object: 'dnscrypt-manager', reject: true, method: 'c
 var metrics = rpc.declare({object:'dnscrypt-manager',reject:true,method:'metrics',params:['auth']});
 var diagnose = rpc.declare({object:'dnscrypt-manager',reject:true,method:'diagnose',params:['domain']});
 var logs = rpc.declare({ object: 'dnscrypt-manager', reject: true, method: 'logs' });
+var analysis = rpc.declare({ object: 'dnscrypt-manager', reject: true, method: 'analysis' });
 var check = rpc.declare({ object: 'dnscrypt-manager', reject: true, method: 'check' });
 var control = rpc.declare({ object: 'dnscrypt-manager', reject: true, method: 'control', params: ['action'] });
 var edit = rpc.declare({ object:'dnscrypt-manager', reject:true, method:'edit', params:['mode','expected','content'] });
@@ -22,6 +23,8 @@ var recover = rpc.declare({ object:'dnscrypt-manager', reject:true, method:'reco
 
 
 var helpText = {
+    lb_strategy: _('p2 and p5 randomly select one of the fastest two or five resolvers. wp2 uses weighted selection. first prefers the fastest, ph uses the faster half and random uses the entire pool.'),
+    lb_estimator: _('Periodically sample other resolvers to update latency estimates. Leave enabled for changing network conditions.'),
     "ipv4_servers": _("Allow upstream DNS servers with IPv4 addresses. This does not control whether clients receive IPv4 answers."),
     "ipv6_servers": _("Allow upstream DNS servers with IPv6 addresses. Enable only if the router has working IPv6 connectivity."),
     "dnscrypt_servers": _("Allow resolvers using the DNSCrypt protocol, including compatible anonymized routes."),
@@ -214,7 +217,7 @@ function textArea(label, readonly) {
         style:'min-height:clamp(360px,60vh,850px)!important;max-height:none!important;resize:vertical!important;width:100%!important;box-sizing:border-box;'});
     a.readOnly=!!readonly;return a;
 }
-return baseclass.extend({status:status, configuration:configuration, catalog:catalog, metrics:metrics, diagnose:diagnose, logs:logs, check:check, control:control,
+return baseclass.extend({status:status, configuration:configuration, catalog:catalog, metrics:metrics, diagnose:diagnose, logs:logs, analysis:analysis, check:check, control:control,
     ruleFile:ruleFile,ruleStage:ruleStage,edit:edit,job:job,backups:backups,restore:restore,deleteBackup:deleteBackup,recover:recover,textArea:textArea,
     checkResponse:checkResponse, notifyError:notifyError, writeable:writeable, style:style, heading:heading,
     tile:tile, button:button, helpText:helpText, helpKey:helpKey, hint:hint, field:field, hintedInput:hintedInput, hintedHeading:hintedHeading, showResult:showResult, confirmAction:confirmAction});

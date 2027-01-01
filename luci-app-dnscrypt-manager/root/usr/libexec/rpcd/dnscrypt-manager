@@ -50,13 +50,13 @@ prepare_job() {
 }
 case "$1" in
 list)
-    printf '%s\n' '{"status":{},"configuration":{},"logs":{},"catalog":{},"metrics":{"auth":"String"},"diagnose":{"domain":"String"},"check":{},"control":{"action":"String"},"edit":{"mode":"String","expected":"String","content":"String"},"job":{},"backups":{},"restore":{"mode":"String","expected":"String","name":"String"},"delete_backup":{"name":"String"},"recover":{},"rule_file":{"kind":"String","path":"String","expected":"String"},"rule_stage":{"kind":"String","path":"String","expected":"String","base_hash":"String","content":"String"}}'
+    printf '%s\n' '{"status":{},"configuration":{},"logs":{},"analysis":{},"catalog":{},"metrics":{"auth":"String"},"diagnose":{"domain":"String"},"check":{},"control":{"action":"String"},"edit":{"mode":"String","expected":"String","content":"String"},"job":{},"backups":{},"restore":{"mode":"String","expected":"String","name":"String"},"delete_backup":{"name":"String"},"recover":{},"rule_file":{"kind":"String","path":"String","expected":"String"},"rule_stage":{"kind":"String","path":"String","expected":"String","base_hash":"String","content":"String"}}'
     ;;
 call)
     case "$2" in
     status)
         json_init
-        json_add_string app_version "0.6.0-beta.1"
+        json_add_string app_version "0.7.0-beta.1"
         bool installed test -x "$PROG"
         bool service_present test -x "$SERVICE"
         bool running "$SERVICE" status
@@ -72,6 +72,21 @@ call)
     configuration)
         json_init; json_add_string config_path "$CONFIG"
         read_file current "$CONFIG"; read_file incoming "$NEWCONFIG"
+        json_dump
+        ;;
+    analysis)
+        json_init
+        if ! command -v logread >/dev/null 2>&1; then json_add_string error logread_missing
+        else
+            # Keep only resolver checks, never query logs or the full system log.
+            lines="$(logread 2>/dev/null | awk '
+                /dnscrypt-proxy\[[0-9]+\]: / {
+                    sub(/^.*dnscrypt-proxy\[/,""); sub(/\]: /,": ")
+                    if ($0 ~ /^[0-9]+: (Anonymizing queries for \[|\[[^]]+\] (TIMEOUT|Incorrect signature)|Sorted latencies:|- +[0-9]+ms |Server with the lowest initial latency:)/)
+                        print
+                }' | tail -n 1600 | tail -c 98304)"
+            json_add_string log "$lines"
+        fi
         json_dump
         ;;
     logs)

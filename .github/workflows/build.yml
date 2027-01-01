@@ -36,6 +36,7 @@ jobs:
           node tests/test_structured.js
           node tests/test_monitor.js
           node tests/test_help.js
+          node tests/test_analysis.js
           node tests/test_rules.js
           python3 tests/test_updates.py
           for f in $(find luci-app-dnscrypt-manager/htdocs -name '*.js'); do node --check "$f"; done
@@ -85,7 +86,7 @@ jobs:
           cat > notes.md <<'NOTES'
           DNSCrypt Manager для OpenWrt 25.12 (APK, noarch).
 
-          Редактор локальных файлов правил поддерживает списки блокировки и исключений для доменов и IP-адресов, перенаправление и подмену DNS. Доступны поиск, визуальное редактирование и работа с текстом. Подготовка версии сохраняет отдельный файл и меняет путь в черновике TOML. Для активации проверьте и безопасно примените черновик. Проверка синтаксиса правил предварительная.
+          Добавлены вкладки «Балансировка» и «Аналитика». Доступны настройка lb_strategy и lb_estimator, проверка маршрутов, локальный разбор начальных задержек, ошибок подписи и тайм-аутов по ретрансляторам. Исключения добавляются по одному в черновик. Обезличенная сводка содержит только счётчики.
 
           Перед применением изменений убедитесь, что у вас есть локальный доступ к роутеру по SSH. Установка интерфейса сохраняет текущий TOML и не перезапускает DNSCrypt. [Установка через wget, проверка SHA-256 и ограничения](https://github.com/Yrasoff/luci-app-dnscrypt-manager#readme).
           NOTES

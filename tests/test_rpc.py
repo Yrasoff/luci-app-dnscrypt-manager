@@ -79,6 +79,8 @@ esac
         write_executable(self.d/'logread', '''#!/bin/sh
 echo "daemon.notice dnscrypt-proxy: startup"
 echo "unrelated syslog message"
+echo 'daemon.notice dnscrypt-proxy[42]: [resolver] TIMEOUT'
+echo 'daemon.notice dnscrypt-proxy[42]: private query'
 echo "daemon.err dnscrypt-proxy: query failed"
 ''')
         write_executable(self.d/'jsonfilter', '''#!/bin/sh
@@ -120,14 +122,14 @@ python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); q=sys.argv[2]; prin
         methods=self.rpc('list')
         acl=json.loads((PACKAGE/'root/usr/share/rpcd/acl.d/luci-app-dnscrypt-manager.json').read_text())['luci-app-dnscrypt-manager']
         read=set(acl['read']['ubus']['dnscrypt-manager']);write=set(acl['write']['ubus']['dnscrypt-manager'])
-        self.assertEqual(read,{'status','configuration','logs','backups','job','metrics'})
+        self.assertEqual(read,{'status','configuration','logs','analysis','backups','job','metrics'})
         self.assertEqual(write,{'catalog','check','control','edit','restore','delete_backup','recover','diagnose','rule_file','rule_stage'})
         self.assertEqual(set(methods),read|write)
     def test_status(self):
         r=self.rpc('call','status')
         for k in ['running','enabled','installed','monitoring_section','config_present','apk_new','service_present']:
             self.assertTrue(r[k],k)
-        self.assertEqual(r['version'],'2.1.15');self.assertEqual(r['app_version'],'0.6.0-beta.1')
+        self.assertEqual(r['version'],'2.1.15');self.assertEqual(r['app_version'],'0.7.0-beta.1')
         self.incoming.unlink();self.assertFalse(self.rpc('call','status')['apk_new'])
     def test_monitoring_metrics_and_diagnostic(self):
         token=base64.b64encode(b'dnscrypt-manager:'+b'0'*32).decode()
@@ -171,6 +173,7 @@ cat "$TEST_ROOT/metrics.json"
         self.config.write_text('a'*65537)
         r=self.rpc('call','configuration');self.assertEqual(r['current_state'],'too_large');self.assertNotIn('current',r)
     def test_logs(self):
+        self.assertEqual(self.rpc('call','analysis')['log'],'42: [resolver] TIMEOUT')
         r=self.rpc('call','logs')
         self.assertIn('query failed',r['log']);self.assertNotIn('unrelated',r['log'])
     def test_catalog(self):

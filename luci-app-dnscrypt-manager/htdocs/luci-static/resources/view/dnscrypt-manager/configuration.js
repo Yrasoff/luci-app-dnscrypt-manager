@@ -45,7 +45,7 @@ return view.extend({
             draft=data.current||'', selected='visual', sending=false, writable=core.writeable(), controls=[];
         var advancedState={}, ruleState={}, catalogData=null, catalogError='', catalogLoading=false;
         if(!writable)selected='raw';
-        function editableTab(){return ['visual','servers','sources','routes','filtering','rules','privacy','monitoring','raw'].indexOf(selected)>=0;}
+        function editableTab(){return ['visual','servers','balance','analysis','sources','routes','filtering','rules','privacy','monitoring','raw'].indexOf(selected)>=0;}
         function active(){return sending||catalogLoading||activeStages.indexOf(job.stage)>=0;}
         function blocked(){return active()||job.stage==='recovery_required'||!writable||data.current_state!=='ok';}
         function pendingRules(){return rules.dirty(ruleState);}
@@ -156,7 +156,7 @@ return view.extend({
         }
         function paint(){
             controls=[];rawArea=null;
-            var t=[['visual',_('Visual settings')],['servers',_('DNS servers')],['sources',_('Sources')],['routes',_('Anonymization')],['filtering',_('Filtering')],['rules',_('Rule files')],['privacy',_('Privacy and logging')],['monitoring',_('Monitoring setup')],['raw',_('TOML editor')],['incoming',_('New package configuration')],['backups',_('Backups')]];
+            var t=[['visual',_('Visual settings')],['servers',_('DNS servers')],['balance',_('Load balancing')],['analysis',_('Analysis')],['sources',_('Sources')],['routes',_('Anonymization')],['filtering',_('Filtering')],['rules',_('Rule files')],['privacy',_('Privacy and logging')],['monitoring',_('Monitoring setup')],['raw',_('TOML editor')],['incoming',_('New package configuration')],['backups',_('Backups')]];
             dom.content(tabs,t.map(function(x){var b=core.button(x[1],function(){selected=x[0];paint();},selected===x[0]?'cbi-button-action':'');b.disabled=x[0]==='incoming'&&data.incoming_state==='missing';return b;}));
             var c=[];
             if(selected==='backups')c=backupPanel();
@@ -181,7 +181,7 @@ return view.extend({
             });
             else if(selected==='rules')c=[E('p',{class:'dcm-note'},[_('Write access is required to manage local rule files.')])];
 
-            else if(['servers','sources','routes','filtering','privacy','monitoring'].indexOf(selected)>=0)c=advanced.render(selected,{
+            else if(['servers','balance','analysis','sources','routes','filtering','privacy','monitoring'].indexOf(selected)>=0)c=advanced.render(selected,{
                 draft:function(){return draft;},state:advancedState,
                 change:function(fn,keepPanel){if(blocked())return false;try{var next=fn(draft);if(new TextEncoder().encode(next).length>65536)throw new Error('size');draft=next;if(keepPanel)updateTools();else paint();return true;}
                     catch(e){core.notifyError(new Error(_('Could not edit this entry. Check the value, duplicates, size limit or use the TOML editor.')));return false;}},
@@ -231,7 +231,7 @@ return view.extend({
                 paintStatus();updateTools();
             }).catch(function(e){job.failure=String(e.message||e);paintStatus();});
         }
-        root.appendChild(core.style());root.appendChild(core.heading(_('Configuration'),'0.6.0-beta.1'));
+        root.appendChild(core.style());root.appendChild(core.heading(_('Configuration'),'0.7.0-beta.1'));
         root.appendChild(E('p',{class:'dcm-note'},[_('Hover over the information icon for a short explanation, or click it to read the description.')]));
         root.appendChild(E('p',{class:'dcm-note'},[_('The configuration may contain credentials, tokens or private server addresses. Do not share it publicly.')]));
         root.appendChild(tabs);root.appendChild(status);root.appendChild(tools);root.appendChild(panel);

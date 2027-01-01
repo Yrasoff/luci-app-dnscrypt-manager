@@ -47,7 +47,7 @@ for(const lang of ['en','ru']){
     assert.equal(keys.length,26);
     for(const key of keys)assert(core.helpText[key],key);
     checkHints(keys.map(key=>core.field(key,key,E('input'))));
-    const minimum={servers:2,sources:13,routes:5,filtering:19,privacy:13,monitoring:1};
+    const minimum={balance:2,servers:2,sources:13,routes:5,filtering:19,privacy:13,monitoring:1};
     for(const [tab,min] of Object.entries(minimum)){
         const tree=advanced.render(tab,ctx);
         const count=checkHints(tree);
