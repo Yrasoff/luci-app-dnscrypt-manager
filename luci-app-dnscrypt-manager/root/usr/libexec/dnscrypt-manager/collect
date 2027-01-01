@@ -11,7 +11,9 @@ cd "$dir" || exit 1
 rm -f summary pending
 # One subscription for both the initial backlog and new events.
 # Keep the filter in logread to avoid feeding unrelated messages into awk.
-logread -f -l 3000 -e 'dnscrypt-proxy' -p "$dir/reader.pid" |
+set -- -l 3000
+[ ! -f fresh ] || set --
+logread -f "$@" -e 'dnscrypt-proxy' -p "$dir/reader.pid" |
     awk -f /usr/libexec/dnscrypt-manager/history.awk &
 parser=$!
 cleanup() {

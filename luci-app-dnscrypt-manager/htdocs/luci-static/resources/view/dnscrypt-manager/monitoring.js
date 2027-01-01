@@ -98,7 +98,7 @@ return view.extend({
         [search,filter,sort].forEach(function(e){e.addEventListener(e===search?'input':'change',function(){table.scrollTop=0;renderRows();});});
         root.appendChild(core.style());
         root.appendChild(E('style',{},['.dcm-metrics-table{min-width:800px}.dcm-metrics-table th,.dcm-metrics-table td{padding:8px;white-space:normal;overflow-wrap:anywhere}.dcm-metrics-table th{position:sticky;top:0}']));
-        root.appendChild(core.heading(_('Monitoring'),'0.8.0-beta.1'));
+        root.appendChild(core.heading(_('Monitoring'),'0.8.0-beta.2'));
         root.appendChild(E('div',{class:'dcm-actions'},[refreshButton,E('label',{},[auto,' ',_('Auto refresh (15 s)')])]));
         root.appendChild(state);root.appendChild(cards);root.appendChild(types);
         root.appendChild(E('h3',{},[_('Resolver health')]));

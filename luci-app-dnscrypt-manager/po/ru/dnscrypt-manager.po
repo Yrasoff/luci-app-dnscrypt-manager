@@ -1486,3 +1486,69 @@ msgstr "Пропущено более ранних строк"
 
 msgid "Up to 1600 DNSCrypt lines (96 KiB) from the router log buffer. Private domains or server names may appear. Background statistics are collected separately."
 msgstr "До 1600 строк DNSCrypt (96 КиБ) из буфера системного журнала роутера. Возможны частные домены и имена серверов. Фоновая статистика собирается отдельно."
+
+msgid "The collector is unavailable. Statistics were not reset."
+msgstr "Сборщик недоступен. Статистика не сброшена."
+
+msgid "Background collection continues with LuCI closed. This view refreshes every 60 seconds. Counters are stored in RAM."
+msgstr "Сбор продолжается и при закрытой LuCI. Данные на экране обновляются каждые 60 секунд. Счётчики хранятся в ОЗУ."
+
+msgid "Reset statistics"
+msgstr "Сбросить статистику"
+
+msgid "Clear all accumulated resolver and relay counters? This cannot be undone. DNSCrypt, the system log and the draft will be unchanged."
+msgstr "Обнулить все счётчики DNS-серверов и ретрансляторов? Восстановить их будет нельзя. Работа DNSCrypt, системный журнал и черновик останутся без изменений."
+
+msgid "Refresh failed. Displayed data may be stale."
+msgstr "Не удалось обновить статистику. Данные могут быть устаревшими."
+
+msgid "Loading statistics…"
+msgstr "Загрузка статистики…"
+
+msgid "Collector running"
+msgstr "Сборщик работает"
+
+msgid "Resolvers in history"
+msgstr "DNS-серверы в истории"
+
+msgid "Review active resolvers"
+msgstr "Стоит проверить из активных"
+
+msgid "First check"
+msgstr "Первая проверка"
+
+msgid "Last completed check"
+msgstr "Последняя завершённая проверка"
+
+msgid "Active"
+msgstr "Активные"
+
+msgid "All"
+msgstr "Все"
+
+msgid "Recommendations first"
+msgstr "Сначала рекомендации"
+
+msgid "Name A–Z"
+msgstr "По имени (А–Я)"
+
+msgid "Highest RTT"
+msgstr "По RTT (сначала высокий)"
+
+msgid "Lowest success rate"
+msgstr "По доле успешных (сначала низкая)"
+
+msgid "Most errors"
+msgstr "По ошибкам (сначала больше)"
+
+msgid "Sort by"
+msgstr "Сортировка"
+
+msgid "Problems only"
+msgstr "Только проблемные"
+
+msgid "RTT in ms: green below 100, amber from 100, red from 400."
+msgstr "RTT в мс. Зелёный — меньше 100, жёлтый — от 100 до 399, красный — от 400."
+
+msgid "Automatic selection: active includes all observed resolvers except exclusions."
+msgstr "При автоматическом выборе активными считаются все замеченные серверы, кроме исключённых."

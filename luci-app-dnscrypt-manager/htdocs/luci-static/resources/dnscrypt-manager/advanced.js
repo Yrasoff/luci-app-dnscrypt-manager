@@ -61,6 +61,7 @@ function render(tab, ctx) {
         var box=E('div',{class:'dcm-list'}), content=E('div',{class:'dcm-scroll',tabindex:'0'}),
             count=E('span',{class:'dcm-note','aria-live':'polite'}), f=state[id]||(state[id]={q:'',top:0});
         var search=E('input',{class:'cbi-input-text',type:'search',placeholder:_('Search'),'aria-label':_('Search'),value:f.q});
+        if(id==='historyServers'||id==='historyRelays')search.setAttribute('data-history',id);
         function paint(){
             var q=f.q.toLowerCase(), filtered=items.filter(function(item){return !q||match(item).toLowerCase().indexOf(q)>=0;});
             dom.content(content,filtered.length?filtered.map(renderRow):[text(empty||_('No matching entries.'))]);
@@ -364,17 +365,29 @@ function render(tab, ctx) {
         ])];
     }
     function historyPanel(selected,excluded){
+        function dateLabel(raw){
+            var v=(raw||'').trim().split(/\s+/), month='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ').indexOf(v[1])+1;
+            return month&&v.length===5?('0'+v[2]).slice(-2)+'.'+('0'+month).slice(-2)+'.'+v[4]+' '+v[3]:'—';
+        }
         var box=E('div',{class:'dcm-tile'},[
             E('h3',{},[_('Cumulative statistics')]),
-            text(_('The background service reads logread with LuCI closed. RAM counters restart with the collector and include available recent checks. Missing results are ignored.')),
-            core.button(_('Refresh statistics'),function(){
-                return core.historyStats().then(core.checkResponse).then(function(r){state.stats=r;ctx.repaint();}).catch(core.notifyError);
-            })
+            text(_('Background collection continues with LuCI closed. This view refreshes every 60 seconds. Counters are stored in RAM.')),
+            E('div',{class:'dcm-actions'},[
+                core.button(_('Refresh statistics'),function(){return ctx.readStats(false);}),
+                action(_('Reset statistics'),function(){
+                    core.confirmAction(_('Reset statistics'),_('Clear all accumulated resolver and relay counters? This cannot be undone. DNSCrypt, the system log and the draft will be unchanged.'),function(){ctx.readStats(true);});
+                },!state.stats||!state.stats.running||!state.stats.data)
+            ])
         ]);
-        if(!state.stats)return box;
-        if(!state.stats.running)box.appendChild(text(_('Collector stopped. Displayed counters may be stale.')));
+        if(state.statsError)box.appendChild(text(_('Refresh failed. Displayed data may be stale.')));
+        if(!state.stats){
+            if(!state.statsError)box.appendChild(text(_('Loading statistics…')));
+            return box;
+        }
+        if(state.stats.running)box.appendChild(E('strong',{class:'dcm-good'},[_('Collector running')]));
+        else box.appendChild(E('strong',{class:'dcm-bad'},[_('Collector stopped. Displayed counters may be stale.')]));
         if(!state.stats.data){
-            box.appendChild(text(_('Waiting for a completed DNSCrypt check in the system log.')));
+            if(state.stats.running)box.appendChild(text(_('Waiting for a completed DNSCrypt check in the system log.')));
             return box;
         }
         var lines=state.stats.data.trim().split('\n'),header=lines.shift().split('\t');
@@ -384,26 +397,62 @@ function render(tab, ctx) {
             return {relay:v[0].startsWith('R:'),name:v[0].slice(2),ok:ok,timeout:timeout,bad:bad,n:n,avg:avg,
                 issue:bad>=2?_('Check signatures'):n>=3&&timeout*2>=n?_('Frequent timeouts'):ok>=3&&avg>=400?_('High average RTT'):''};
         }).filter(function(r){return r.n>0;});
+        var active=selected.filter(function(s){return excluded.indexOf(s)<0;});
         var relays=rows.filter(function(r){return r.relay;}),servers=rows.filter(function(r){return !r.relay;});
-        box.appendChild(E('div',{class:'dcm-grid'},[
-            core.tile(_('Check cycles'),header[0]),core.tile(_('Resolvers'),String(servers.length)),
-            core.tile(_('Relays'),String(relays.length)),core.tile(_('Review'),String(rows.filter(function(r){return r.issue;}).length))
+        servers.forEach(function(r){
+            r.group=excluded.indexOf(r.name)>=0?'excluded':!selected.length||active.indexOf(r.name)>=0?'active':'removed';
+        });
+        var review=servers.filter(function(r){return r.group==='active'&&r.issue;}).length;
+        box.appendChild(E('div',{class:'dcm-grid dcm-stats-grid'},[
+            core.tile(_('Check cycles'),header[0]),core.tile(_('Resolvers in history'),String(servers.length)),
+            core.tile(_('Relays'),String(relays.length)),core.tile(_('Review active resolvers'),String(review),review?'dcm-warn':'dcm-good')
         ]));
-        if(header[2]&&header[2]!=='-')box.appendChild(text(header[2]+' → '+header[3]));
+        box.appendChild(text(_('First check')+' · '+dateLabel(header[2])));
+        box.appendChild(text(_('Last completed check')+' · '+dateLabel(header[3])));
         if(header[1]==='1')box.appendChild(text(_('Storage limit reached. Some names were omitted.')));
         box.appendChild(text(_('OK share = OK / (OK + timeouts + signature errors). Average initial RTT uses successful checks. Relay results describe entire routes.')));
         box.appendChild(text(_('Review after two signature errors, at least half timeouts in three or more observations, or average RTT of 400 ms or higher over three or more successes.')));
-        var active=selected.filter(function(s){return excluded.indexOf(s)<0;});
+        var group=state.group||'active',order=state.order||'review';
+        function changeFilter(){
+            ['historyServers','historyRelays'].forEach(function(k){if(state[k])state[k].top=0;});
+            ctx.repaint();
+        }
+        var modes=[['active',_('Active')],['excluded',_('Excluded')],['all',_('All')]];
+        var sorting=[['review',_('Recommendations first')],['name',_('Name A–Z')],['rtt',_('Highest RTT')],['success',_('Lowest success rate')],['errors',_('Most errors')]];
+        var select=E('select',{class:'cbi-input-select','aria-label':_('Sort by')},sorting.map(function(s){return E('option',{value:s[0]},[s[1]]);}));
+        select.value=order;
+        select.addEventListener('change',function(){state.order=select.value;changeFilter();});
+        box.appendChild(E('div',{class:'dcm-actions'},[select,core.button(_('Problems only'),function(){
+            state.onlyIssues=!state.onlyIssues;changeFilter();
+        },state.onlyIssues?'cbi-button-action':'')]));
+        box.appendChild(text(_('RTT in ms: green below 100, amber from 100, red from 400.')));
         function listRows(items,id,title){
-            if(!items.length)return;
-            items.sort(function(a,b){return Number(!!b.issue)-Number(!!a.issue)||a.ok/a.n-b.ok/b.n||b.avg-a.avg;});
             box.appendChild(E('h4',{},[title]));
+            if(id==='historyServers'){
+                box.appendChild(E('div',{class:'dcm-actions'},modes.map(function(m){
+                    var count=servers.filter(function(r){return m[0]==='all'||r.group===m[0];}).length;
+                    return core.button(m[1]+' ('+count+')',function(){
+                        state.group=m[0];changeFilter();
+                    },group===m[0]?'cbi-button-action':'');
+                })));
+                if(!selected.length)box.appendChild(text(_('Automatic selection: active includes all observed resolvers except exclusions.')));
+                items=items.filter(function(r){return group==='all'||group===r.group;});
+            }
+            if(state.onlyIssues)items=items.filter(function(r){return r.issue;});
+            items.sort(function(a,b){
+                var byName=a.name.localeCompare(b.name);
+                if(order==='name')return byName;
+                if(order==='rtt')return (b.avg===null?-1:b.avg)-(a.avg===null?-1:a.avg)||byName;
+                if(order==='errors')return b.timeout+b.bad-a.timeout-a.bad||byName;
+                if(order==='success')return a.ok/a.n-b.ok/b.n||byName;
+                return Number(!!b.issue)-Number(!!a.issue)||a.ok/a.n-b.ok/b.n||b.avg-a.avg||byName;
+            });
             box.appendChild(searchList(id,items,function(r){return r.name+' '+r.issue;},function(r){
-                var details=['OK '+r.ok+'/'+r.n+' ('+(100*r.ok/r.n).toFixed(1)+'%)','TIMEOUT '+r.timeout,
-                    _('Signature errors')+' '+r.bad,'RTT '+(r.avg===null?'—':r.avg+' ms')];
-                if(!r.relay&&excluded.indexOf(r.name)>=0)details.push(_('Excluded'));
-                else if(!r.relay&&selected.length&&selected.indexOf(r.name)<0)details.push(_('Outside current selection'));
-                var children=[E('strong',{},[r.name]),E('div',{class:'dcm-note'},[details.join(' · ')])];
+                var details=['OK '+r.ok+'/'+r.n+' ('+(100*r.ok/r.n).toFixed(1)+'%)','TIMEOUT '+r.timeout,_('Signature errors')+' '+r.bad];
+                if(r.group==='excluded')details.push(_('Excluded'));
+                if(r.group==='removed')details.push(_('Outside current selection'));
+                var color=r.avg===null?'':r.avg>=400?'dcm-bad':r.avg>=100?'dcm-warn':'dcm-good';
+                var children=[E('strong',{},[r.name]),E('div',{class:'dcm-note'},[details.join(' · ')+' · ',E('strong',{class:color},['RTT '+(r.avg===null?'—':r.avg+' ms')])])];
                 if(r.issue)children.push(E('span',{class:'dcm-warn'},[r.issue]));
                 var nodes=[E('div',{class:'dcm-entry-name'},children)];
                 if(r.issue&&!r.relay&&active.indexOf(r.name)>=0&&active.some(function(n){return n!==r.name;}))

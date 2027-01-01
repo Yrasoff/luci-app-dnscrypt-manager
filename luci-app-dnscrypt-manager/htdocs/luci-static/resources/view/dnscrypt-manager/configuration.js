@@ -44,6 +44,38 @@ return view.extend({
             tabs=E('div',{class:'dcm-actions'}), data=initial[0], job=initial[1], backupData=initial[2],
             draft=data.current||'', selected='visual', sending=false, writable=core.writeable(), controls=[];
         var advancedState={}, ruleState={}, catalogData=null, catalogError='', catalogLoading=false;
+        var historyBusy=false, nextHistory=0;
+        function readStats(reset){
+            if(historyBusy||selected!=='analysis'||(reset&&blocked()))return Promise.resolve();
+            historyBusy=true;
+            nextHistory=Date.now()+60000;
+            return (reset?core.resetHistory('reset'):core.historyStats()).then(core.checkResponse).then(function(r){
+                var old=advancedState.stats;
+                advancedState.stats=r;
+                if(reset){advancedState.historyServers=null;advancedState.historyRelays=null;}
+                if(selected!=='analysis'||!root.isConnected)return;
+                if(!reset&&old&&old.data===r.data&&old.running===r.running&&!advancedState.statsError)return;
+                advancedState.statsError=false;
+                var focused=document.activeElement, key=focused&&focused.getAttribute('data-history');
+                var pos=key?[focused.selectionStart,focused.selectionEnd]:null;
+                if(!reset)panel.querySelectorAll("input[data-history]").forEach(function(input){
+                    var list=advancedState[input.getAttribute("data-history")];
+                    if(list)list.top=input.closest(".dcm-list").querySelector(".dcm-scroll").scrollTop;
+                });
+                paint();
+                panel.querySelectorAll("input[data-history]").forEach(function(input){
+                    var list=advancedState[input.getAttribute("data-history")];
+                    if(list)input.closest(".dcm-list").querySelector(".dcm-scroll").scrollTop=list.top;
+                });
+                if(key){
+                    var target=panel.querySelector('[data-history="'+key+'"]');
+                    if(target){target.focus({preventScroll:true});target.setSelectionRange(pos[0],pos[1]);}
+                }
+            }).catch(function(e){
+                advancedState.statsError=true;
+                if(selected==='analysis'){paint();core.notifyError(e);}
+            }).finally(function(){historyBusy=false;});
+        }
         if(!writable)selected='raw';
         function editableTab(){return ['visual','servers','balance','analysis','sources','routes','filtering','rules','privacy','monitoring','raw'].indexOf(selected)>=0;}
         function active(){return sending||catalogLoading||activeStages.indexOf(job.stage)>=0;}
@@ -157,7 +189,7 @@ return view.extend({
         function paint(){
             controls=[];rawArea=null;
             var t=[['visual',_('Visual settings')],['servers',_('DNS servers')],['balance',_('Load balancing')],['analysis',_('Analysis')],['sources',_('Sources')],['routes',_('Anonymization')],['filtering',_('Filtering')],['rules',_('Rule files')],['privacy',_('Privacy and logging')],['monitoring',_('Monitoring setup')],['raw',_('TOML editor')],['incoming',_('New package configuration')],['backups',_('Backups')]];
-            dom.content(tabs,t.map(function(x){var b=core.button(x[1],function(){selected=x[0];paint();},selected===x[0]?'cbi-button-action':'');b.disabled=x[0]==='incoming'&&data.incoming_state==='missing';return b;}));
+            dom.content(tabs,t.map(function(x){var b=core.button(x[1],function(){selected=x[0];paint();if(selected==="analysis")readStats(false);},selected===x[0]?'cbi-button-action':'');b.disabled=x[0]==='incoming'&&data.incoming_state==='missing';return b;}));
             var c=[];
             if(selected==='backups')c=backupPanel();
             else if(data.failure)c=[E('div',{class:'alert-message warning'},[data.failure])];
@@ -182,7 +214,7 @@ return view.extend({
             else if(selected==='rules')c=[E('p',{class:'dcm-note'},[_('Write access is required to manage local rule files.')])];
 
             else if(['servers','balance','analysis','sources','routes','filtering','privacy','monitoring'].indexOf(selected)>=0)c=advanced.render(selected,{
-                draft:function(){return draft;},state:advancedState,
+                draft:function(){return draft;},state:advancedState,readStats:readStats,
                 change:function(fn,keepPanel){if(blocked())return false;try{var next=fn(draft);if(new TextEncoder().encode(next).length>65536)throw new Error('size');draft=next;if(keepPanel)updateTools();else paint();return true;}
                     catch(e){core.notifyError(new Error(_('Could not edit this entry. Check the value, duplicates, size limit or use the TOML editor.')));return false;}},
                 register:function(c){c.disabled=c.dcmDisabled||blocked();controls.push(c);},refreshControls:updateTools,repaint:paint,
@@ -214,6 +246,7 @@ return view.extend({
                 .catch(core.notifyError).finally(function(){sending=false;updateTools();});
         }
         function refreshJob(){
+            if(selected==="analysis"&&root.isConnected&&!document.hidden&&Date.now()>=nextHistory)readStats(false);
             if(sending)return Promise.resolve();
             var before=job.stage;
             return core.job().then(core.checkResponse).then(function(r){
@@ -231,7 +264,7 @@ return view.extend({
                 paintStatus();updateTools();
             }).catch(function(e){job.failure=String(e.message||e);paintStatus();});
         }
-        root.appendChild(core.style());root.appendChild(core.heading(_('Configuration'),'0.8.0-beta.1'));
+        root.appendChild(core.style());root.appendChild(core.heading(_('Configuration'),'0.8.0-beta.2'));
         root.appendChild(E('p',{class:'dcm-note'},[_('Hover over the information icon for a short explanation, or click it to read the description.')]));
         root.appendChild(E('p',{class:'dcm-note'},[_('The configuration may contain credentials, tokens or private server addresses. Do not share it publicly.')]));
         root.appendChild(tabs);root.appendChild(status);root.appendChild(tools);root.appendChild(panel);

@@ -50,13 +50,13 @@ prepare_job() {
 }
 case "$1" in
 list)
-    printf '%s\n' '{"status":{},"configuration":{},"logs":{},"analysis":{},"history":{},"catalog":{},"metrics":{"auth":"String"},"diagnose":{"domain":"String"},"check":{},"control":{"action":"String"},"edit":{"mode":"String","expected":"String","content":"String"},"job":{},"backups":{},"restore":{"mode":"String","expected":"String","name":"String"},"delete_backup":{"name":"String"},"recover":{},"rule_file":{"kind":"String","path":"String","expected":"String"},"rule_stage":{"kind":"String","path":"String","expected":"String","base_hash":"String","content":"String"}}'
+    printf '%s\n' '{"status":{},"configuration":{},"logs":{},"analysis":{},"history":{},"reset_history":{"confirm":"String"},"catalog":{},"metrics":{"auth":"String"},"diagnose":{"domain":"String"},"check":{},"control":{"action":"String"},"edit":{"mode":"String","expected":"String","content":"String"},"job":{},"backups":{},"restore":{"mode":"String","expected":"String","name":"String"},"delete_backup":{"name":"String"},"recover":{},"rule_file":{"kind":"String","path":"String","expected":"String"},"rule_stage":{"kind":"String","path":"String","expected":"String","base_hash":"String","content":"String"}}'
     ;;
 call)
     case "$2" in
     status)
         json_init
-        json_add_string app_version "0.8.0-beta.1"
+        json_add_string app_version "0.8.0-beta.2"
         bool installed test -x "$PROG"
         bool service_present test -x "$SERVICE"
         bool running "$SERVICE" status
@@ -74,11 +74,27 @@ call)
         read_file current "$CONFIG"; read_file incoming "$NEWCONFIG"
         json_dump
         ;;
+    reset_history)
+        request || { error invalid_request; exit 0; }
+        json_get_var confirm confirm
+        [ "$confirm" = reset ] || { error invalid_action; exit 0; }
+        dir=/tmp/dnscrypt-manager-stats
+        if [ -L "$dir" ] || [ ! -d "$dir" ] ||
+           ! ls -nd "$dir" | awk '$1=="drwx------" && $3==0 {ok=1} END{exit !ok}' ||
+           ! /etc/init.d/dnscrypt-manager-stats running >/dev/null 2>&1; then
+            error history_unavailable; exit 0
+        fi
+        # Hide the old counters immediately. The single writer clears its
+        # in-memory batch before processing the next event, without replay.
+        touch "$dir/fresh" || { error storage; exit 0; }
+        printf "%s\n" reset > "$dir/reset.pending" && mv -f "$dir/reset.pending" "$dir/reset" || { error storage; exit 0; }
+        json_init; json_add_boolean running 1; json_dump
+        ;;
     history)
         json_init
         bool running /etc/init.d/dnscrypt-manager-stats running
         dir=/tmp/dnscrypt-manager-stats
-        if [ ! -L "$dir" ] && [ -f "$dir/summary" ] && [ ! -L "$dir/summary" ] &&
+        if [ ! -L "$dir" ] && [ ! -f "$dir/reset" ] && [ -f "$dir/summary" ] && [ ! -L "$dir/summary" ] &&
            ls -nd "$dir" | awk '$1=="drwx------" && $3==0 {ok=1} END{exit !ok}'; then
             json_add_string data "$(head -c 98304 "$dir/summary")"
         fi

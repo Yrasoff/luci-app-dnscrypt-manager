@@ -22,3 +22,10 @@ assert check(cycle(1,'01',[single]))[1]=='S:one\t1\t0\t0\t18'
 large=check(cycle(1,'01',['Sorted latencies:']+['- 1ms s'+str(i) for i in range(600)]+[end]))
 assert len(large)==513 and large[0].startswith('1\t1')
 print('History tests passed')
+# A confirmed reset drops the partial batch as well as previous totals.
+with tempfile.TemporaryDirectory() as d:
+    code=parser.read_text().replace('    print cycles,limited,first,last', '    if (first==stamp && stamp ~ /:01 /) system("echo reset > reset")\n    print cycles,limited,first,last')
+    subprocess.run([*os.environ.get('AWK','awk').split(),code],cwd=d,input=first+second,text=True,check=True)
+    data=(Path(d)/'summary').read_text().splitlines()
+    assert data[0].startswith('1\t0\t') and 'S:alpha\t1\t0\t0\t16' in data,data
+    assert not (Path(d)/'reset').exists()

@@ -11,6 +11,7 @@ var diagnose = rpc.declare({object:'dnscrypt-manager',reject:true,method:'diagno
 var logs = rpc.declare({ object: 'dnscrypt-manager', reject: true, method: 'logs' });
 var analysis = rpc.declare({ object: 'dnscrypt-manager', reject: true, method: 'analysis' });
 var historyStats = rpc.declare({ object: 'dnscrypt-manager', reject: true, method: 'history' });
+var resetHistory = rpc.declare({object: "dnscrypt-manager", reject:true, method:"reset_history", params:["confirm"]});
 var check = rpc.declare({ object: 'dnscrypt-manager', reject: true, method: 'check' });
 var control = rpc.declare({ object: 'dnscrypt-manager', reject: true, method: 'control', params: ['action'] });
 var edit = rpc.declare({ object:'dnscrypt-manager', reject:true, method:'edit', params:['mode','expected','content'] });
@@ -149,6 +150,7 @@ function errorText(code) {
         tools_missing: _('Required timeout, setsid or flock command is missing.'),
         recovery_pending: _('An unfinished apply requires recovery before further changes.'),
         conflict: _('Configuration was changed outside this editor. Reload it first.'),
+        history_unavailable: _("The collector is unavailable. Statistics were not reset."),
         storage: _('Could not write files on the router.'),
         size: _('Configuration is empty or exceeds the supported size of 64 KiB.'),
         rule_path: _('Only regular .txt, .list or .rules files inside the DNSCrypt configuration directory can be imported. Symbolic links are not supported.'),
@@ -172,6 +174,7 @@ function writeable() {
 function style() {
     return E('style', {}, [
         '.dcm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:12px 0}' +
+        '.dcm-stats-grid{align-items:stretch;margin-top:12px}.dcm-stats-grid>.dcm-tile{margin:0!important;display:flex;flex-direction:column;justify-content:space-between}' +
         '.dcm-tile{padding:14px;border:1px solid currentColor;border-color:rgba(127,127,127,.3);border-radius:8px;min-width:0}' +
         '.dcm-label{font-size:.92em;opacity:.72;margin-bottom:7px}.dcm-value{font-size:1.32em;font-weight:600;overflow-wrap:anywhere}' +
         '.dcm-good{color:#24956c}.dcm-warn{color:#c18024}.dcm-bad{color:#c84a4a}' +
@@ -218,7 +221,7 @@ function textArea(label, readonly) {
         style:'min-height:clamp(360px,60vh,850px)!important;max-height:none!important;resize:vertical!important;width:100%!important;box-sizing:border-box;'});
     a.readOnly=!!readonly;return a;
 }
-return baseclass.extend({status:status, configuration:configuration, catalog:catalog, metrics:metrics, diagnose:diagnose, logs:logs, analysis:analysis, historyStats:historyStats, check:check, control:control,
+return baseclass.extend({status:status, configuration:configuration, catalog:catalog, metrics:metrics, diagnose:diagnose, logs:logs, analysis:analysis, historyStats:historyStats, resetHistory:resetHistory, check:check, control:control,
     ruleFile:ruleFile,ruleStage:ruleStage,edit:edit,job:job,backups:backups,restore:restore,deleteBackup:deleteBackup,recover:recover,textArea:textArea,
     checkResponse:checkResponse, notifyError:notifyError, writeable:writeable, style:style, heading:heading,
     tile:tile, button:button, helpText:helpText, helpKey:helpKey, hint:hint, field:field, hintedInput:hintedInput, hintedHeading:hintedHeading, showResult:showResult, confirmAction:confirmAction});

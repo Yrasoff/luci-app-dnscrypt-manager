@@ -96,6 +96,7 @@ python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); q=sys.argv[2]; prin
         self.common.write_text(code)
         for src,target in [(WORKER,self.worker),(SOURCE,self.script)]:
             code=src.read_text().replace('/usr/share/libubox/jshn.sh',str(self.jshn)).replace('/usr/libexec/dnscrypt-manager/common.sh',str(self.common))
+            code=code.replace('/tmp/dnscrypt-manager-stats',str(self.d/'stats')).replace('/etc/init.d/dnscrypt-manager-stats',str(self.d/'stats-service')).replace('$3==0', '$3=='+str(os.getuid()))
             write_executable(target,code)
         self.env=os.environ|{'TEST_ROOT':str(self.d),'TEST_HELPER':str(helper),'TEST_CALLS':str(self.calllog),'PATH':str(self.d)+':'+os.environ['PATH']}
         self.backups=self.d/'.dnscrypt-manager-backups'
@@ -123,13 +124,13 @@ python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); q=sys.argv[2]; prin
         acl=json.loads((PACKAGE/'root/usr/share/rpcd/acl.d/luci-app-dnscrypt-manager.json').read_text())['luci-app-dnscrypt-manager']
         read=set(acl['read']['ubus']['dnscrypt-manager']);write=set(acl['write']['ubus']['dnscrypt-manager'])
         self.assertEqual(read,{'status','configuration','logs','analysis','history','backups','job','metrics'})
-        self.assertEqual(write,{'catalog','check','control','edit','restore','delete_backup','recover','diagnose','rule_file','rule_stage'})
+        self.assertEqual(write,{'reset_history','catalog','check','control','edit','restore','delete_backup','recover','diagnose','rule_file','rule_stage'})
         self.assertEqual(set(methods),read|write)
     def test_status(self):
         r=self.rpc('call','status')
         for k in ['running','enabled','installed','monitoring_section','config_present','apk_new','service_present']:
             self.assertTrue(r[k],k)
-        self.assertEqual(r['version'],'2.1.15');self.assertEqual(r['app_version'],'0.8.0-beta.1')
+        self.assertEqual(r['version'],'2.1.15');self.assertEqual(r['app_version'],'0.8.0-beta.2')
         self.incoming.unlink();self.assertFalse(self.rpc('call','status')['apk_new'])
     def test_monitoring_metrics_and_diagnostic(self):
         token=base64.b64encode(b'dnscrypt-manager:'+b'0'*32).decode()
@@ -176,6 +177,19 @@ cat "$TEST_ROOT/metrics.json"
         self.assertEqual(self.rpc('call','analysis')['log'],'42: [resolver] TIMEOUT')
         r=self.rpc('call','logs')
         self.assertIn('query failed',r['log']);self.assertNotIn('unrelated',r['log'])
+    def test_history_reset(self):
+        stats=self.d/'stats'
+        stats.mkdir(mode=0o700)
+        (stats/'summary').write_text('old counters')
+        write_executable(self.d/'stats-service','#!/bin/sh\ntest "$1" = running\n')
+        self.assertEqual(self.rpc('call','history')['data'],'old counters')
+        self.assertEqual(self.rpc('call','reset_history')['error'],'invalid_action')
+        self.assertFalse((stats/'reset').exists())
+        self.assertTrue(self.rpc('call','reset_history',body='{"confirm":"reset"}')['running'])
+        self.assertTrue((stats/'fresh').exists())
+        self.assertTrue((stats/'reset').exists())
+        self.assertNotIn('data',self.rpc('call','history'))
+        self.assertEqual(self.config.read_bytes(),self.original)
     def test_log_window(self):
         write_executable(self.d/'logread', "#!/bin/sh\nawk 'BEGIN{for(i=1;i<=1800;i++)print \"dnscrypt-manager: \" i}'\n")
         r=self.rpc('call','logs')

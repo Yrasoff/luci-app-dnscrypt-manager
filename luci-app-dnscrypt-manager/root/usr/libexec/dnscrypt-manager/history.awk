@@ -49,6 +49,14 @@ function record(n,r) {
     result[n]=r
 }
 match($0,/dnscrypt-proxy\[[0-9]+\]: /) {
+    # Check the private reset marker without forking on ordinary events.
+    if ((getline flag < "reset") > 0) {
+        clear_batch()
+        delete ok; delete timeout; delete bad; delete sum
+        cycles=0; total=0; limited=0; first=""; last=""
+        if (system("rm -f summary pending reset")!=0) exit 1
+    }
+    close("reset")
     prefix=substr($0,1,RSTART-1)
     id=substr($0,RSTART,RLENGTH)
     msg=substr($0,RSTART+RLENGTH)
